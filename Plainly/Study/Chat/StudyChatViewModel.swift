@@ -98,7 +98,7 @@ final class StudyChatViewModel: Sendable {
         case instructions
         case survey
         case completion
-        case explanationLevel
+        case explanationLevel(keepingInstructions: Bool)
         
         var id: some Hashable {
             self
@@ -313,11 +313,7 @@ final class StudyChatViewModel: Sendable {
         taskStartTimes[task.id] = .now
         switch taskState {
         case .chatting:
-            // A task without instructions has nothing to present, and the sheet's only dismiss button
-            // lives in the content that would not exist.
-            if task.instructions != nil {
-                presentedSheet = .instructions
-            }
+            presentedSheet = task.instructions == nil ? nil : .instructions
         case .answeringSurvey:
             presentedSheet = .survey
         }

@@ -57,7 +57,7 @@ private struct VoicePhaseLabel: View {
         case .muted:
             String(localized: "Muted", bundle: .module)
         case .paused:
-            String(localized: "Paused. Tap the orb to resume.", bundle: .module)
+            String(localized: "Paused", bundle: .module)
         case .failed(let message):
             message
         }
@@ -220,7 +220,7 @@ private struct VoicePauseControl: View {
             VoiceOrb(phase: presenter.phase, levels: presenter.levels)
                 .overlay {
                     if isPaused {
-                        VoicePauseBadge()
+                        VoiceResumeBadge()
                             .transition(.scale(scale: 0.4).combined(with: .opacity))
                     }
                 }
@@ -237,10 +237,10 @@ private struct VoicePauseControl: View {
 }
 
 
-/// The pause mark on a held orb: a small disc of glass with the glyph, so it reads as a state, not a button.
-private struct VoicePauseBadge: View {
+/// The play symbol shows how to resume a paused conversation.
+private struct VoiceResumeBadge: View {
     var body: some View {
-        Image(systemName: "pause.fill")
+        Image(systemName: "play.fill")
             .accessibilityHidden(true)
             .font(.system(size: 34, weight: .bold))
             .foregroundStyle(.white)
@@ -319,33 +319,21 @@ private struct VoiceRetryButton: View {
 public struct VoiceConversationView: View {
     private let presenter: any VoicePresenter
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var hasAppeared = false
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            VoicePauseControl(presenter: presenter)
-                .frame(width: 164, height: 164)
-                // The orb's own motion must not become layout motion; without this the first frames animate it
-                // in from the corner instead of letting it grow into place.
-                .geometryGroup()
-                .scaleEffect(hasAppeared ? 1 : 0.6)
-                .opacity(hasAppeared ? 1 : 0)
-                .padding(.top, 48)
-                .padding(.bottom, 40)
-            VoicePhaseLabel(phase: presenter.phase)
-            Spacer(minLength: 16)
-            VoiceTranscriptView(lines: presenter.transcript, phase: presenter.phase)
-                .padding(.horizontal, 28)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: 300)
-            controls
-                .controlSize(.large)
-                .buttonBorderShape(.capsule)
-                .padding(.top, 28)
-                .padding(.bottom, 20)
+        GeometryReader { viewport in
+            #if os(iOS) && canImport(SwiftUI, _version: 8.1)
+            if #available(iOS 27.1, *) {
+                adaptiveConversation(in: viewport)
+            } else {
+                conversation(in: viewport.size)
+            }
+            #else
+            conversation(in: viewport.size)
+            #endif
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             // The edge is the participant's: it lights only on their turn, never for what the assistant says.
             VoiceEdgeGlow(levels: presenter.levels, isActive: presenter.phase == .listening)
@@ -361,6 +349,60 @@ public struct VoiceConversationView: View {
         }
     }
 
+    private var conversationControls: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                pauseControl
+                VoicePhaseLabel(phase: presenter.phase)
+                controls
+            }
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var captions: some View {
+        transcript.padding(.vertical, 16)
+    }
+
+    private var stackedConversation: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 16)
+            pauseControl
+                .padding(.top, dynamicTypeSize.isAccessibilitySize ? 8 : 48)
+                .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? 8 : 40)
+            VoicePhaseLabel(phase: presenter.phase)
+            Spacer(minLength: 16)
+            transcript
+                .frame(maxHeight: 300)
+            controls
+                .padding(.top, 28)
+                .padding(.bottom, 20)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var pauseDiameter: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? 88 : 164
+    }
+
+    private var pauseControl: some View {
+        VoicePauseControl(presenter: presenter)
+            .frame(width: pauseDiameter, height: pauseDiameter)
+            .geometryGroup()
+            .scaleEffect(hasAppeared ? 1 : 0.6)
+            .opacity(hasAppeared ? 1 : 0)
+    }
+
+    private var transcript: some View {
+        VoiceTranscriptView(lines: presenter.transcript, phase: presenter.phase)
+            .padding(.horizontal, 28)
+            .frame(maxWidth: .infinity)
+    }
+
     @ViewBuilder private var controls: some View {
         ZStack {
             if presenter.phase.isFailure {
@@ -371,6 +413,8 @@ public struct VoiceConversationView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }
+        .controlSize(.large)
+        .buttonBorderShape(.capsule)
         .animation(.spring(duration: 0.4, bounce: 0.25), value: presenter.phase.isFailure)
     }
 
@@ -389,6 +433,45 @@ public struct VoiceConversationView: View {
             true
         default:
             false
+        }
+    }
+
+    #if os(iOS) && canImport(SwiftUI, _version: 8.1)
+    @available(iOS 27.1, *)
+    @ViewBuilder
+    private func adaptiveConversation(in viewport: GeometryProxy) -> some View {
+        if let division = viewport.reservedRegions(kind: .division).first {
+            if division.frame.width > division.frame.height {
+                ArrangementView {
+                    captions
+                } secondary: {
+                    conversationControls
+                }
+                .arrangementViewStyle(.split)
+            } else {
+                ArrangementView {
+                    conversationControls
+                } secondary: {
+                    captions
+                }
+                .arrangementViewStyle(.split)
+            }
+        } else {
+            conversation(in: viewport.size)
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private func conversation(in size: CGSize) -> some View {
+        if size.width > size.height {
+            HStack(spacing: 0) {
+                conversationControls
+                    .frame(width: max(pauseDiameter, size.width / 3))
+                captions
+            }
+        } else {
+            stackedConversation
         }
     }
 }

@@ -65,7 +65,9 @@ When running Plainly via Xcode, you can use the `--mode` CLI flag to control the
 
 ### Screenshots
 
-The App Store pictures come from `fastlane screenshots`, which walks the welcome, the research disclaimer and the study home on an iPhone and an iPad and checks sizes and count; a production deployment takes them again from the build it ships. The README pictures start at the disclaimer and add the questionnaire, the task instructions, the chat with the Firebase emulator answering, and a voice conversation played by the demo, framed through [RocketSim](https://www.rocketsim.app) in light and dark appearance:
+Production deployments upload the App Store images in `fastlane/screenshots` with fastlane deliver. To refresh them locally, run `fastlane screenshots` with RocketSim running. The lane captures the welcome, research disclaimer, and study home on iPhone 18 Pro Max, iPad Pro, and both iPhone Duo displays.
+
+The README pictures start at the disclaimer and add the questionnaire, the task instructions, the chat with the Firebase emulator answering, and a voice conversation played by the demo, framed through [RocketSim](https://www.rocketsim.app) in light and dark appearance:
 
 ```bash
 scripts/readme-screenshots.sh

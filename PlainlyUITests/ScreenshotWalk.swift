@@ -13,8 +13,8 @@ import XCTestExtensions
 
 /// The screens the App Store and the README show, walked the same way for both.
 ///
-/// `fastlane screenshots` runs the App Store walk and collects what ``snapshot(_:)`` writes; `scripts/readme-screenshots.sh`
-/// runs the README walk and shoots the simulator through RocketSim on every `CAPTURE` line the same call prints.
+/// The App Store lane gives each display its own capture directory. The README script captures the
+/// simulator through RocketSim when the walk prints a `CAPTURE` marker.
 @MainActor
 enum ScreenshotWalk {
     /// A state of the demo voice conversation worth a picture.
@@ -34,6 +34,10 @@ enum ScreenshotWalk {
 
     private static var app: XCUIApplication?
     private static var directory: URL?
+
+    private static var storeDirectory: URL? {
+        ProcessInfo.processInfo.environment["PLAINLY_STORE_SCREENSHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
 
     /// Whether `scripts/readme-screenshots.sh` is driving the walk, which pauses after every picture until the
     /// marker has reached the script.
@@ -101,10 +105,7 @@ enum ScreenshotWalk {
         XCTAssertTrue(response.waitForExistence(timeout: 30))
         snapshot("04_Instructions")
 
-        // The chat's own close button sits above the sheet's; the sheet's is the lower one.
-        let closeButtons = app.buttons.matching(identifier: "Close").allElementsBoundByIndex
-        let sheetClose = try XCTUnwrap(closeButtons.max { $0.frame.minY < $1.frame.minY })
-        sheetClose.tap()
+        dismissInstructions(in: app)
         let messageField = app.textFields["Message Input Textfield"]
         XCTAssertTrue(messageField.waitForExistence(timeout: 5))
         try messageField.enter(value: "What does my most recent diagnosis mean for me?", options: [.disableKeyboardDismiss])
@@ -128,9 +129,7 @@ enum ScreenshotWalk {
         XCTAssertTrue(startSession.waitForExistence(timeout: 10))
         startSession.tap()
         XCTAssertTrue(app.staticTexts["Welcome"].waitForExistence(timeout: 30))
-        let closeButtons = app.buttons.matching(identifier: "Close").allElementsBoundByIndex
-        let sheetClose = try XCTUnwrap(closeButtons.max { $0.frame.minY < $1.frame.minY })
-        sheetClose.tap()
+        dismissInstructions(in: app)
         // The captions read as "You said: …" and "Assistant: …" to VoiceOver, so they are found by content.
         let question = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "MRI report")).firstMatch
         let answer = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "disc bulge")).firstMatch
@@ -148,6 +147,13 @@ enum ScreenshotWalk {
         app.terminate()
     }
 
+    private static func dismissInstructions(in app: XCUIApplication) {
+        let close = app.buttons["CloseTaskInstructions"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+    }
+
     private static func launch(arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         setupSnapshot(app)
@@ -156,14 +162,20 @@ enum ScreenshotWalk {
             app.launchArguments.append("--disableFirebase")
         }
         app.launch()
-        XCUIDevice.shared.orientation = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("iPad") == true
-            ? .landscapeLeft
-            : .portrait
+        let environment = ProcessInfo.processInfo.environment
+        let landscape = environment["PLAINLY_STORE_ORIENTATION"].map { $0 == "landscape" }
+            ?? (environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("iPad") == true)
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
         return app
     }
 
     private static func setupSnapshot(_ app: XCUIApplication) {
         Self.app = app
+        if let storeDirectory {
+            directory = storeDirectory
+            app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-FASTLANE_SNAPSHOT", "YES", "-ui_testing"]
+            return
+        }
         guard let simulatorHostHome = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] else {
             XCTFail("Unable to locate the simulator host home directory.")
             return
@@ -183,15 +195,28 @@ enum ScreenshotWalk {
     }
 
     private static func snapshot(_ name: String) {
-        guard app != nil, let directory, var simulatorName = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] else {
+        guard let app, let directory, var simulatorName = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] else {
             XCTFail("Screenshot support was not configured.")
             return
         }
         simulatorName = simulatorName.replacingOccurrences(of: "Clone [0-9]+ of ", with: "", options: .regularExpression)
+        if let storeDirectory {
+            let ready = storeDirectory.appendingPathComponent("\(name).ready")
+            let capture = storeDirectory.appendingPathComponent("\(name).png")
+            do {
+                try Data().write(to: ready, options: .atomic)
+                let finished = NSPredicate { _, _ in FileManager.default.fileExists(atPath: capture.path) }
+                let expectation = XCTNSPredicateExpectation(predicate: finished, object: nil)
+                XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 60), .completed, "Waiting for \(name)")
+            } catch {
+                XCTFail("Unable to request screenshot \(name): \(error.localizedDescription)")
+            }
+            return
+        }
         let outputURL = directory.appendingPathComponent("\(simulatorName)-\(name).png")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let screenshot = XCUIScreen.main.screenshot()
+            let screenshot = app.windows.firstMatch.activeDisplayScreenshot()
             let image = XCUIDevice.shared.orientation.isLandscape ? fixedLandscapeOrientation(of: screenshot.image) : screenshot.image
             guard let data = image.pngData() else {
                 XCTFail("Unable to encode screenshot \(name) as PNG.")
