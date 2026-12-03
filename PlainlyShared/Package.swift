@@ -24,7 +24,7 @@ let package = Package(
         .executable(name: "PlainlyCLI", targets: ["PlainlyCLI"])
     ],
     dependencies: [
-        .package(url: "https://github.com/SchmiedmayerLab/Grove.git", exact: "0.3.0-beta.15"),
+        .package(url: "https://github.com/SchmiedmayerLab/Grove.git", branch: "adaptive-iphone-layouts", traits: [.defaults, "DSTU2"]),
         .package(url: "https://github.com/apple/FHIRModels.git", .upToNextMinor(from: "0.9.4")),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.7.0")
     ],

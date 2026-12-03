@@ -13,6 +13,7 @@ import SwiftUI
 /// Lets the participant say how much clinical detail they want, mid-conversation.
 struct ExplanationLevelSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @Bindable var model: StudyChatViewModel
 
@@ -23,31 +24,29 @@ struct ExplanationLevelSheet: View {
 
     var body: some View {
         NavigationStack {
-            // Laid out top down with the spacer last: a form in a sheet this short leaves the choice
-            // stranded between the navigation bar and the bottom edge.
-            VStack(alignment: .leading, spacing: 16) {
-                Toggle(isOn: $model.isExplanationLevelEnabled.animation(.easeInOut(duration: 0.2))) {
-                    Text("Set the level of detail")
-                        .font(.subheadline.weight(.medium))
-                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Toggle(isOn: $model.isExplanationLevelEnabled.animation(.easeInOut(duration: 0.2))) {
+                        Text("Set the level of detail")
+                            .font(.subheadline.weight(.medium))
+                    }
 
-                Text("Off, answers follow the study's own style. On, you choose how much detail they carry.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    Text("Off, answers follow the study's own style. On, you choose how much detail they carry.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
-                if model.isExplanationLevelEnabled {
-                    levelSelection
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    if model.isExplanationLevelEnabled {
+                        levelSelection
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    if showsVoiceMode {
+                        voiceMode
+                    }
                 }
-                if showsVoiceMode {
-                    voiceMode
-                }
-
-                Spacer(minLength: 0)
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal)
-            .padding(.top, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle("Explanation Detail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -56,7 +55,11 @@ struct ExplanationLevelSheet: View {
                 }
             }
         }
-        .presentationDetents([.height((model.isExplanationLevelEnabled ? 340 : 200) + (showsVoiceMode ? 100 : 0))])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(preferredHeight)])
+    }
+
+    private var preferredHeight: CGFloat {
+        (model.isExplanationLevelEnabled ? 340 : 200) + (showsVoiceMode ? 100 : 0)
     }
 
     /// Experimental: the same chat, spoken. Flipping it swaps the conversation area in place; the record stays one.
@@ -92,13 +95,17 @@ struct ExplanationLevelSheet: View {
 
     @ViewBuilder private var levelSelection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Detail", selection: $model.explanationLevel) {
+            let picker = Picker("Detail", selection: $model.explanationLevel) {
                 ForEach(ExplanationLevel.allCases) { level in
                     Text(level.label).tag(level)
                 }
             }
-            .pickerStyle(.segmented)
             .accessibilityLabel("Explanation Detail")
+            if dynamicTypeSize.isAccessibilitySize {
+                picker.pickerStyle(.menu)
+            } else {
+                picker.pickerStyle(.segmented)
+            }
 
             Text(model.explanationLevel.explainer)
                 .font(.subheadline)

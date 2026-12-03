@@ -1,5 +1,5 @@
 {
-  "originHash" : "3ca9d9199a3aa8bdc807c2eb40e8aabf97aaa04eae5ef51e7783ee22a504593c",
+  "originHash" : "b663de73e8017c94c34aad7a1454beab022833a055a967dd847f3f4a7bb07569",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/Grove.git",
       "state" : {
-        "revision" : "fd86b6fc148df7c4b49c15663f95a54ab62feaef",
-        "version" : "0.3.0-beta.15"
+        "branch" : "adaptive-iphone-layouts",
+        "revision" : "7310c12f8c8b549d8924503e0259af30f133faf8"
       }
     },
     {

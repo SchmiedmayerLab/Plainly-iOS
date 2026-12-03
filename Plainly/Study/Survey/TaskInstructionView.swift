@@ -12,47 +12,63 @@ import SwiftUI
 struct TaskInstructionView: View {
     let task: Study.Task
     let userDisplayableCurrentTaskIdx: Int
-    /// Called when the sheet should be dismissed
+    var isColumn = false
     let onDismiss: @MainActor () -> Void
 
     var body: some View {
-        BottomSheet {
-            Group {
-                if let instructions = task.instructions {
-                    instructionsText(for: instructions)
+        if isColumn {
+            ScrollView {
+                VStack(alignment: .leading) {
+                    VStack(alignment: .leading) {
+                        Text("Task \(userDisplayableCurrentTaskIdx)")
+                            .font(.headline)
+                        if let title = task.title {
+                            Text(title).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding([.horizontal, .top])
+                    instructions
                 }
             }
-            .navigationTitle("Task \(userDisplayableCurrentTaskIdx)")
-            .transforming {
-                if #available(iOS 26, *), let title = task.title {
-                    $0.navigationSubtitle(title)
-                } else {
-                    $0
-                }
+            .background(Color(UIColor.systemGroupedBackground))
+        } else {
+            BottomSheet {
+                instructions
+                    .navigationTitle("Task \(userDisplayableCurrentTaskIdx)")
+                    .transforming {
+                        if #available(iOS 26, *), let title = task.title {
+                            $0.navigationSubtitle(title)
+                        } else {
+                            $0
+                        }
+                    }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem { closeButton } }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
-        }
-        .background(Color(UIColor.systemGroupedBackground))
-    }
-    
-    private var toolbar: some ToolbarContent {
-        ToolbarItem {
-            if #available(iOS 26, *) {
-                Button(role: .close) {
-                    onDismiss()
-                }
-            } else {
-                Button {
-                    onDismiss()
-                } label: {
-                    Label("Dismiss", systemImage: "xmark")
-                        .accessibilityLabel("Dismiss")
-                }
-            }
+            .background(Color(UIColor.systemGroupedBackground))
         }
     }
-    
+
+    @ViewBuilder private var instructions: some View {
+        if let instructions = task.instructions {
+            instructionsText(for: instructions)
+        }
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close, action: onDismiss)
+                .accessibilityIdentifier("CloseTaskInstructions")
+        } else {
+            Button(action: onDismiss) {
+                Label("Dismiss", systemImage: "xmark")
+            }
+            .accessibilityIdentifier("CloseTaskInstructions")
+        }
+    }
+
     private func instructionsText(for instructions: String) -> some View {
         let text = if let markdown = try? AttributedString(markdown: instructions) {
             Text(markdown)

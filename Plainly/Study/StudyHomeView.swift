@@ -149,19 +149,26 @@ struct StudyHomeView: View {
         if let stoppedOutcome {
             ScreeningStopView(outcome: stoppedOutcome, urgentCare: fhirInterpretationModule.currentStudy?.study.urgentCare)
         } else {
-            VStack {
-                Spacer()
-                studyLogo
-                studyInformation
-                Spacer()
-                pendingReportsView
-                    .padding(.horizontal, 32)
-                recordsStartDateView
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack {
+                        Spacer()
+                        studyLogo
+                        studyInformation
+                        Spacer()
+                        pendingReportsView
+                            .padding(.horizontal, 32)
+                        recordsStartDateView
+                    }
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: .infinity)
             // The same floating action the onboarding and the questionnaire end in, so it sits where theirs do.
             .floatingActions {
                 primaryAction
+                    .frame(maxWidth: 420)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
@@ -190,6 +197,7 @@ struct StudyHomeView: View {
             studyTitle
             studyDescription
         }
+        .frame(maxWidth: 520)
         .padding(.top, 48)
     }
 
