@@ -86,6 +86,9 @@ final class LongitudinalChatModel {
     }
 
     /// Starts the chat's conversation and fills it with the messages the server holds.
+    ///
+    /// Does nothing more once the task is cancelled: the participant left the chat while its messages loaded, and the
+    /// session now belongs to whichever chat they opened next.
     func load() async {
         loadState = .loading
         interpretationModule.startNewConversation()
@@ -97,6 +100,10 @@ final class LongitudinalChatModel {
                 loadState = .failed
                 return
             }
+        }
+        // Firestore finishes a read even after the task that awaited it was cancelled.
+        guard !Task.isCancelled else {
+            return
         }
         restore()
         loadState = .ready

@@ -37,6 +37,9 @@ struct LongitudinalChatView: View {
             }
             .task {
                 await model.load()
+                guard !Task.isCancelled else {
+                    return
+                }
                 scheduleResponse()
             }
             .onChange(of: participantMessageCount) { _, _ in
