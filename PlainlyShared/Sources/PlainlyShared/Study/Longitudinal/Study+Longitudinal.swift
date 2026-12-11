@@ -71,7 +71,8 @@ extension Study {
         public let durationInDays: Int?
         /// The name of the study's consent document, a Markdown file in the app bundle, without its extension.
         ///
-        /// `nil` for a study whose consent is collected outside the app.
+        /// `nil` for a study whose consent is collected outside the app; its enrollment codes then have to be issued with
+        /// `--consent-outside-app`, or the server turns participants away for want of a signed form.
         public let consentDocument: String?
         /// The surveys participants answer outside of any chat.
         public let surveys: [ScheduledSurvey]
