@@ -178,6 +178,10 @@ extension XCUIApplication {
         }
         XCTAssertTrue(buttons["I Agree"].waitForExistence(timeout: 2))
         buttons["I Agree"].tap()
+        // A session study is chosen from its QR code later, so its device has no enrollment code to enter.
+        if staticTexts["Join a Study"].waitForExistence(timeout: 2) {
+            buttons["Skip"].tap()
+        }
     }
     
     

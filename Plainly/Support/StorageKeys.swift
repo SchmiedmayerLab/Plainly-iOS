@@ -16,6 +16,13 @@ extension LocalPreferenceKeys {
     /// A `Bool` flag indicating of the onboarding was completed.
     static let onboardingFlowComplete = LocalPreferenceKey<Bool>("onboardingFlow.complete", default: false)
 
+    // MARK: - Longitudinal Studies
+    /// The longitudinal study this device was last seen enrolled in.
+    ///
+    /// The enrollment itself lives on the server; this only lets a launch wait for it rather than flash the session
+    /// home first.
+    static let enrolledStudyId = LocalPreferenceKey<String?>("longitudinal.enrolledStudyId", default: nil)
+
     // MARK: - Settings
     /// Indicates the limit of resources that should be included in the all resources query
     static let resourceLimit = LocalPreferenceKey<Int>("settings.resourceLimit", default: 250)

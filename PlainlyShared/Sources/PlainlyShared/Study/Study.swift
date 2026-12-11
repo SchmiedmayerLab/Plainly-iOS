@@ -69,6 +69,16 @@ public struct Study: Identifiable, Hashable, Sendable {
     public let previews: Previews
     /// Where screening sends a participant whose symptoms need attention; emergency services when `nil`.
     public let urgentCare: UrgentCare?
+    /// How the study runs over weeks, for a study participants stay enrolled in; `nil` for a single session.
+    ///
+    /// A longitudinal study has no guided tasks: participants start chats whenever they like, and answer the
+    /// study's scheduled surveys outside of any chat.
+    public let longitudinal: Longitudinal?
+
+    /// Whether participants stay enrolled over a period of time rather than taking part in one session.
+    public var isLongitudinal: Bool {
+        longitudinal != nil
+    }
     
     /// Initial Questionnaire that should be asked before the user enters the chat view.
     private let _initialQuestionnaire: String?
@@ -102,6 +112,7 @@ public struct Study: Identifiable, Hashable, Sendable {
         voicePrompts: VoicePrompts = .default,
         previews: Previews = .init(),
         urgentCare: UrgentCare? = nil,
+        longitudinal: Longitudinal? = nil,
         reportFormat: StudyReportFormat = .questionnaireResponse
     ) {
         self.id = id
@@ -121,6 +132,7 @@ public struct Study: Identifiable, Hashable, Sendable {
         self.voicePrompts = voicePrompts
         self.previews = previews
         self.urgentCare = urgentCare
+        self.longitudinal = longitudinal
         self._initialQuestionnaire = initialQuestionnaire
         self.tasks = tasks
     }
@@ -147,6 +159,7 @@ public struct Study: Identifiable, Hashable, Sendable {
             voicePrompts: voicePrompts,
             previews: previews,
             urgentCare: urgentCare,
+            longitudinal: longitudinal,
             reportFormat: reportFormat
         )
     }

@@ -31,13 +31,29 @@ struct OnboardingSheet: View {
 /// Displays a multi-step onboarding flow for Plainly.
 struct OnboardingFlow: View {
     @Binding var completedOnboardingFlow: Bool
+    @Environment(StudyEnrollment.self) private var studyEnrollment: StudyEnrollment?
     @State private var navigationPath = ManagedNavigationStack.Path()
+
+    /// Whether the participant joins a study with a code: not when the app was launched into a study already,
+    /// and not without Firebase, which is what checks the code.
+    private var asksForEnrollmentCode: Bool {
+        guard studyEnrollment != nil else {
+            return false
+        }
+        if case .study(.some) = Plainly.mode {
+            return false
+        }
+        return true
+    }
     
     
     var body: some View {
         ManagedNavigationStack(didComplete: $completedOnboardingFlow, path: navigationPath) {
             Welcome()
             Disclaimer()
+            if asksForEnrollmentCode {
+                EnrollmentCodeStep()
+            }
             if HKHealthStore.isHealthDataAvailable() {
                 HealthKitPermissions()
             }

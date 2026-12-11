@@ -310,9 +310,8 @@ extension StudyHomeView {
         preloadedStudy = nil
     }
 
-    /// A study as it runs here: with its previews on a development deployment, however it was chosen.
     private static func inProgress(_ study: Study, userInfo: [String: String]) -> InProgressStudy {
-        InProgressStudy(study: Deployment.isDevelopment ? study.enablingPreviews() : study, userInfo: userInfo)
+        InProgressStudy.starting(study, userInfo: userInfo)
     }
 
     @MainActor

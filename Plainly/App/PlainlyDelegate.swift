@@ -101,12 +101,16 @@ final class PlainlyDelegate: GroveAppDelegate {
         if FeatureFlags.useFirebaseEmulator {
             FirebaseStorageConfiguration(emulatorSettings: (host: Self.emulatorHost, port: 9199))
             FirebaseFunctions(emulatorHost: Self.emulatorHost, port: 5001)
+            FirestoreConfiguration(emulatorHost: Self.emulatorHost)
         } else {
             FirebaseStorageConfiguration()
             FirebaseFunctions()
+            FirestoreConfiguration()
         }
+        ParticipantAccount()
         FirebaseUpload()
         PendingReportStore()
+        StudyEnrollment()
     }
 
     private func firebaseOptions(using config: AppConfigFile.FirebaseConfigDictionary) -> FirebaseOptions {
