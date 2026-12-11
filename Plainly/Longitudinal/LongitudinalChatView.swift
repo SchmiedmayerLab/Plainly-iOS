@@ -21,6 +21,8 @@ struct LongitudinalChatView: View {
     @State private var model: LongitudinalChatModel
     @State private var responseTask: Task<Void, Never>?
     @State private var generationError: AnyLocalizedError?
+    /// Counts the participant's retries after a failed load; each one restarts the load in a task the view cancels.
+    @State private var loadAttempt = 0
     /// The survey the participant opened from the lock banner.
     @Binding private var presentedSurvey: SurveyOccurrence?
 
@@ -35,7 +37,7 @@ struct LongitudinalChatView: View {
             .safeAreaInset(edge: .top) {
                 lockBanner
             }
-            .task {
+            .task(id: loadAttempt) {
                 await model.load()
                 guard !Task.isCancelled else {
                     return
@@ -69,9 +71,7 @@ struct LongitudinalChatView: View {
                 Label("LONGITUDINAL_CHAT_LOAD_FAILED", systemImage: "exclamationmark.icloud")
             } actions: {
                 Button("LONGITUDINAL_RETRY") {
-                    Task {
-                        await model.load()
-                    }
+                    loadAttempt += 1
                 }
             }
         case .ready:
