@@ -58,10 +58,12 @@ For development without participant data, the app includes [Synthea](https://pub
 
 All chat requests are dispatched to the Firebase `chat` function, which holds the inference credentials and resolves the provider and endpoint from the model identifier a study defines. The app never talks to an inference API directly, so local testing requires either the Firebase emulator (see below) or the staging backend.
 
-When running Plainly via Xcode, you can use the `--mode` CLI flag to control the behavior of the app (configurable via the Run scheme):
-- `--mode test` loads the bundled synthetic patients instead of health records;
-- `--mode study:<study-id>` launches Plainly into its study mode, loads the study with the specified ID from `PlainlyStudyDefinitions`, and automatically opens it;
-- `--mode study` launches Plainly into its study mode, showing a "Scan QR Code" button to select and open a study.
+When running Plainly via Xcode, these launch arguments control how it starts (configurable via the Run scheme):
+- `--mode study`, the default from `UserStudyConfig.plist`: the onboarding ends where participants join a study, with an enrollment code or a study's QR code. In the simulator, a list of the studies stands in for the camera.
+- `--mode study:<study-id>` makes every launch about the study with that ID from `PlainlyStudyDefinitions`: a single-session study opens right away, and a longitudinal one takes only an enrollment code to it.
+- `--sampleHealthRecords` loads the bundled synthetic patients instead of health records.
+
+A single session, joined with a QR code or a code for a single-session study, lasts until the app is terminated. The next launch signs its anonymous account out, forgets what its screening decided, and shows the onboarding again for the next person. A participant enrolled in a longitudinal study stays signed in.
 
 ### Screenshots
 

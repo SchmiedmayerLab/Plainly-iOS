@@ -29,6 +29,8 @@ final class PlainlyDelegate: GroveAppDelegate {
 
     override var configuration: Configuration {
         Configuration(standard: PlainlyStandard()) {
+            // Ends the single session the app was terminated in, before anything reads the account or screening.
+            Participation()
             if !FeatureFlags.disableFirebase, let config = firebaseConfig {
                 firebaseModules(using: config)
             }

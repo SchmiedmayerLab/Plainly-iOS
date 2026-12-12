@@ -12,54 +12,55 @@ import GroveViews
 import SwiftUI
 
 
+/// Presents the onboarding over everything else for as long as it is needed.
 struct OnboardingSheet: View {
     @Binding var didComplete: Bool
+    let isPresented: Bool
 
     var body: some View {
-        if !didComplete {
-            Color.clear
-                .frame(height: 0)
-                .sheet(isPresented: !$didComplete) {
-                    OnboardingFlow(completedOnboardingFlow: $didComplete)
-                        .presentationSizing(.page)
-                }
-        }
+        Color.clear
+            .frame(height: 0)
+            // Only the participant joining a study or finishing the onboarding closes it, never a swipe.
+            .sheet(isPresented: Binding(get: { isPresented }, set: { _ in })) {
+                OnboardingFlow(completedOnboardingFlow: $didComplete)
+                    .presentationSizing(.page)
+            }
     }
 }
 
 
 /// Displays a multi-step onboarding flow for Plainly.
+///
+/// The participant goes through the welcome, the disclaimer and the health records once, and ends at joining a
+/// study, which they come back to whenever they are in none: a single session ends with the app.
 struct OnboardingFlow: View {
     @Binding var completedOnboardingFlow: Bool
-    @Environment(StudyEnrollment.self) private var studyEnrollment: StudyEnrollment?
     @State private var navigationPath = ManagedNavigationStack.Path()
+    /// Whether the steps before joining a study come first, which they do until the participant went through them.
+    @State private var introduces: Bool
 
-    /// Whether the participant joins a study with a code: not when the app was launched into a study already,
-    /// and not without Firebase, which is what checks the code.
-    private var asksForEnrollmentCode: Bool {
-        guard studyEnrollment != nil else {
-            return false
-        }
-        if case .study(.some) = Plainly.mode {
-            return false
-        }
-        return true
-    }
-    
-    
     var body: some View {
         ManagedNavigationStack(didComplete: $completedOnboardingFlow, path: navigationPath) {
-            Welcome()
-            Disclaimer()
-            if asksForEnrollmentCode {
-                EnrollmentCodeStep()
+            if introduces {
+                Welcome()
+                Disclaimer()
+                // Before joining, which is where single sessions and longitudinal studies part ways.
+                if HKHealthStore.isHealthDataAvailable() {
+                    HealthKitPermissions()
+                }
             }
-            if HKHealthStore.isHealthDataAvailable() {
-                HealthKitPermissions()
+            // A launch for a single-session study opens it right away; there is nothing to join.
+            if Plainly.launchSingleSessionStudy == nil {
+                JoinStudyStep()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .interactiveDismissDisabled(!completedOnboardingFlow)
+        .interactiveDismissDisabled()
+    }
+
+    init(completedOnboardingFlow: Binding<Bool>) {
+        _completedOnboardingFlow = completedOnboardingFlow
+        _introduces = State(initialValue: !completedOnboardingFlow.wrappedValue)
     }
 }
 

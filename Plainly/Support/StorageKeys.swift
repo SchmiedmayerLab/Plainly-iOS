@@ -13,14 +13,16 @@ import PlainlyShared
 
 extension LocalPreferenceKeys {
     // MARK: - Onboarding
-    /// A `Bool` flag indicating of the onboarding was completed.
+    /// Whether the participant went through the onboarding, which then only asks them to join a study when they are in none.
+    ///
+    /// A single session that ended with the app clears it, since the next person to pick up the device starts over.
     static let onboardingFlowComplete = LocalPreferenceKey<Bool>("onboardingFlow.complete", default: false)
 
     // MARK: - Longitudinal Studies
     /// The longitudinal study this device was last seen enrolled in.
     ///
-    /// The enrollment itself lives on the server; this only lets a launch wait for it rather than flash the session
-    /// home first.
+    /// The enrollment itself lives on the server; this only lets a launch wait for it rather than flash the onboarding
+    /// first.
     static let enrolledStudyId = LocalPreferenceKey<String?>("longitudinal.enrolledStudyId", default: nil)
 
     // MARK: - Settings

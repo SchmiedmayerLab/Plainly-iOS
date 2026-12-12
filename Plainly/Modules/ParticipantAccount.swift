@@ -11,60 +11,19 @@ import Foundation
 import Grove
 import GroveFirebaseAccount
 import Observation
-import Security
 import UIKit
-
-
-/// Remembers which anonymous account this device created, in a keychain item that survives a reinstall.
-///
-/// Only ever readable after the first unlock, and never migrated to another device, like the account itself.
-private struct AccountAnchor {
-    private static let service = "edu.stanford.plainly.participantAccount"
-    private static let account = "anonymousUserId"
-
-    private var query: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.service,
-            kSecAttrAccount as String: Self.account
-        ]
-    }
-
-    var userId: String? {
-        var query = query
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
-        return String(data: data, encoding: .utf8)
-    }
-
-    func store(_ userId: String) {
-        clear()
-        var item = query
-        item[kSecValueData as String] = Data(userId.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
-        if status != errSecSuccess {
-            AppDiagnostics.firebase.error("Storing the participant account id failed; status=\(status)")
-        }
-    }
-
-    func clear() {
-        SecItemDelete(query as CFDictionary)
-    }
-}
 
 
 /// The participant's anonymous Firebase account, which everything they contribute is attributed to.
 ///
 /// There is no login: the first launch creates an anonymous account, and every later launch has to use that same
 /// one. A second account would split one participant's chats, answers and consent across two identities, so this
-/// module never creates one once it created the first. It remembers that account's id in the keychain, which,
-/// like Firebase's own session, outlives a reinstall; if Firebase ever comes up without that account signed in,
-/// the participant is told to contact the study team instead of being given a fresh identity.
+/// module never creates one on its own once it created the first. It remembers that account's id in the keychain,
+/// which, like Firebase's own session, outlives a reinstall; if Firebase ever comes up without that account signed
+/// in, the participant is told to contact the study team instead of being given a fresh identity.
+///
+/// The one account it does replace is that of a single session, which ends with the app (see ``Participation``):
+/// the next launch signs it out, so the next person who picks up the device starts with an account of their own.
 ///
 /// The keychain is unreadable until the device is first unlocked after a restart, and iOS can launch an app
 /// before that. Firebase would then report no account, so nothing happens here until protected data is available.
@@ -97,12 +56,14 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
     }
 
     @ObservationIgnored @Dependency(FirebaseAccountService.self) private var accountService
+    @ObservationIgnored @Dependency(Participation.self) private var participation
 
     private(set) var state: State = .signingIn
 
     @ObservationIgnored private var signInTask: Task<Void, Never>?
     @ObservationIgnored private var authStateListener: AuthStateDidChangeListenerHandle?
-    @ObservationIgnored private let anchor = AccountAnchor()
+    /// The account this device created, which outlives a reinstall.
+    @ObservationIgnored private let anchor = DeviceKeychainItem(account: "anonymousUserId")
 
     func configure() {
         // Clearing the session synchronously guarantees that no user exists once retained reports are retried,
@@ -136,7 +97,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
 
     private func establishAccount() async {
         await waitForProtectedData()
-        if FeatureFlags.resetFirebaseAccount {
+        if FeatureFlags.resetFirebaseAccount || participation.endedSingleSession {
             try? await accountService.logout()
             anchor.clear()
         }
@@ -145,7 +106,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
         }
         if let user = Auth.auth().currentUser {
             adopt(user)
-        } else if let previousUserId = anchor.userId {
+        } else if let previousUserId = anchor.value {
             AppDiagnostics.firebase.fault("The participant's anonymous account is no longer signed in; not creating another one")
             state = .unavailable(previousUserId: previousUserId)
         } else {
@@ -155,7 +116,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
 
     /// Creates the participant's account, which only ever happens on a device that never had one.
     private func signInIfNeverSignedIn() async {
-        guard anchor.userId == nil else {
+        guard anchor.value == nil else {
             return
         }
         do {
@@ -171,11 +132,11 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
     }
 
     private func adopt(_ user: User) {
-        if let anchoredUserId = anchor.userId, anchoredUserId != user.uid {
+        if let anchoredUserId = anchor.value, anchoredUserId != user.uid {
             // Nothing in the app signs another account in; keep using the one Firebase has, and leave a trace.
             AppDiagnostics.firebase.fault("The signed-in account differs from the one this device created")
         }
-        if anchor.userId != user.uid {
+        if anchor.value != user.uid {
             anchor.store(user.uid)
         }
         state = .signedIn(userId: user.uid)
@@ -190,7 +151,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
                 }
                 if let user {
                     self.adopt(user)
-                } else if let previousUserId = self.anchor.userId {
+                } else if let previousUserId = self.anchor.value {
                     AppDiagnostics.firebase.fault("The participant's anonymous account was signed out")
                     self.state = .unavailable(previousUserId: previousUserId)
                 }

@@ -43,7 +43,7 @@ enum ScreenshotWalk {
 
     /// The welcome and the disclaimer behind it; the README starts at the disclaimer.
     static func welcomeAndDisclaimer(capturesWelcome: Bool = true) {
-        let app = launch(arguments: ["-onboardingFlow.complete", "NO", "--showOnboarding", "--mode", "test"])
+        let app = launch(arguments: ["-onboardingFlow.complete", "NO", "--showOnboarding", "--sampleHealthRecords"])
         XCTAssertTrue(app.staticTexts["Plainly"].waitForExistence(timeout: 10))
         if capturesWelcome {
             snapshot("00_Welcome")

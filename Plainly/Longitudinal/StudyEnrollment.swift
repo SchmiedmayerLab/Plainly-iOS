@@ -56,6 +56,8 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
         case usedCode
         case unknownStudy
         case enrolledElsewhere
+        /// The code is for another study than the one every launch is for.
+        case otherStudy
         case consentMissing
         case unreachable
 
@@ -71,6 +73,8 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
                 String(localized: "This code belongs to a study this version of Plainly does not know. Please update the app.")
             case .enrolledElsewhere:
                 String(localized: "You are already enrolled in another study.")
+            case .otherStudy:
+                String(localized: "This enrollment code belongs to a different study.")
             case .consentMissing:
                 String(localized: "Your signed consent form could not be saved. Please try again.")
             case .unreachable:
@@ -80,6 +84,7 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
     }
 
     @ObservationIgnored @Dependency(ParticipantAccount.self) private var participantAccount
+    @ObservationIgnored @Dependency(Participation.self) private var participation
     // periphery:ignore - declared so Firestore's settings are applied before the enrollment record is read
     @ObservationIgnored @Dependency(FirestoreConfiguration.self) private var firestoreConfiguration
 
@@ -88,6 +93,8 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
             switch state {
             case .enrolled(let enrollment):
                 LocalPreferencesStore.standard[.enrolledStudyId] = enrollment.studyId
+                // Also after a reinstall, which finds the enrollment again: the account must outlive every launch.
+                participation.enrolledInLongitudinalStudy()
             case .notEnrolled:
                 LocalPreferencesStore.standard[.enrolledStudyId] = nil
             case .loading:

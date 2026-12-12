@@ -86,6 +86,9 @@ enum FeatureFlags {
     /// Disables clinical health record access for tests that do not exercise Health Records.
     static let disableHealthRecords = CommandLine.arguments.contains("--disableHealthRecords")
 
+    /// Answers from the bundled synthetic patients instead of Health Records, for development without participant data.
+    static let sampleHealthRecords = CommandLine.arguments.contains("--sampleHealthRecords")
+
     /// Whether the app disable its firebase integration.
     ///
     /// - Note: if present, this option will take precedence over ``useFirebaseEmulator``.
@@ -93,9 +96,9 @@ enum FeatureFlags {
 
     /// Whether the app answers from the bundled sample patient rather than from Health Records.
     ///
-    /// Test mode has no health records to read; the tool-call scenario needs records the model can ask for.
+    /// The tool-call scenario needs records the model can ask for, which a test simulator has none of.
     static var usesSampleHealthRecords: Bool {
-        Plainly.mode == .test || firebaseMockScenario == .responseToolCall
+        sampleHealthRecords || firebaseMockScenario == .responseToolCall
     }
 
     /// The value written after `flag` on the command line, if any.

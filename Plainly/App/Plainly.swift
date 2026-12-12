@@ -14,6 +14,7 @@ import SwiftUI
 
 @main
 struct Plainly: App {
+    /// How this launch runs: the `--mode` launch argument wins over the configuration file.
     nonisolated static let mode: AppLaunchMode = {
         let argv = CommandLine.arguments
         return argv.firstIndex(of: "--mode")
@@ -21,9 +22,30 @@ struct Plainly: App {
             .flatMap { AppLaunchMode(rawValue: $0) }
         ?? AppConfigFile.current().appLaunchMode
     }()
-    
+
+    /// The study every launch is for, when the launch mode names one the app knows.
+    nonisolated static let launchStudy: Study? = {
+        guard case .study(let id) = mode else {
+            return nil
+        }
+        guard let study = Study.enrollable(withId: id) else {
+            AppDiagnostics.configuration.fault("The launch mode names an unknown study: \(id, privacy: .public)")
+            return nil
+        }
+        return study
+    }()
+
+    /// The single-session study every launch opens, which skips joining a study in the onboarding.
+    nonisolated static var launchSingleSessionStudy: Study? {
+        launchStudy.flatMap { $0.isLongitudinal ? nil : $0 }
+    }
+
+    /// The longitudinal study every launch is for, which the onboarding only takes a code to.
+    nonisolated static var launchLongitudinalStudy: Study? {
+        launchStudy.flatMap { $0.isLongitudinal ? $0 : nil }
+    }
+
     @UIApplicationDelegateAdaptor(PlainlyDelegate.self) var appDelegate
-    @LocalPreference(.onboardingFlowComplete) private var didCompleteOnboarding
 
     var body: some Scene {
         WindowGroup {
@@ -31,9 +53,6 @@ struct Plainly: App {
                 CreateEnrollmentQRCodeSheet()
             } else {
                 RootView()
-                    .overlay {
-                        OnboardingSheet(didComplete: $didCompleteOnboarding)
-                    }
                     .grove(appDelegate)
             }
         }

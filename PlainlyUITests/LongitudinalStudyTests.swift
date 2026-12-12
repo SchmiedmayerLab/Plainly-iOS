@@ -70,6 +70,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         app.buttons["Learn More"].tap()
         XCTAssertTrue(app.buttons["I Agree"].waitForExistence(timeout: 5))
         app.buttons["I Agree"].tap()
+        completeHealthRecordsStep(in: app)
 
         // The code decides the mode: this one belongs to a longitudinal study, so its consent comes next.
         XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
@@ -79,7 +80,6 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         app.buttons["Continue"].tap()
 
         try signConsent(in: app)
-        completeHealthRecordsStep(in: app)
 
         // The mandatory baseline survey waits as a card until the participant opens it, and keeps chats closed until then.
         let newChat = app.buttons["NewChatButton"]
@@ -145,7 +145,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
     }
 
     private func completeHealthRecordsStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["Health Records Access"].waitForExistence(timeout: 30), "Enrolling did not continue the onboarding.")
+        XCTAssertTrue(app.staticTexts["Health Records Access"].waitForExistence(timeout: 10), "The disclaimer did not lead to health records.")
         app.buttons["Continue"].tap()
         let healthSheet = app.navigationBars["HealthUI.ClinicalAuthorizationAccountsIntroView"]
         if healthSheet.waitForExistence(timeout: 5) {

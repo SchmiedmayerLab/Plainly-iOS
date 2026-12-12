@@ -53,6 +53,9 @@ class OnboardingTests: XCTestCase, Sendable {
         )
         app.navigationBars.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["Health Records Access"].waitForNonExistence(timeout: 10))
+        // The onboarding ends where the participant joins a study: with a code, or with a session's QR code.
+        XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Scan QR Code"].exists)
 
         app.terminate()
         // The first launch already started clean; a second reset would forget what the participant just decided.
@@ -178,10 +181,6 @@ extension XCUIApplication {
         }
         XCTAssertTrue(buttons["I Agree"].waitForExistence(timeout: 2))
         buttons["I Agree"].tap()
-        // A session study is chosen from its QR code later, so its device has no enrollment code to enter.
-        if staticTexts["Join a Study"].waitForExistence(timeout: 2) {
-            buttons["Skip"].tap()
-        }
     }
     
     
