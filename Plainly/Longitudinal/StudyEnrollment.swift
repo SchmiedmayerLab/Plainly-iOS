@@ -234,6 +234,7 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
 
 extension StudyEnrollment {
     private struct LookupRequest: Encodable {
+        // periphery:ignore - read by the encoder that sends the request, which Periphery does not follow
         let code: String
     }
 
@@ -244,7 +245,9 @@ extension StudyEnrollment {
     }
 
     private struct EnrollRequest: Encodable {
+        // periphery:ignore - read by the encoder that sends the request, which Periphery does not follow
         let code: String
+        // periphery:ignore - read by the encoder that sends the request, which Periphery does not follow
         let consentFile: String?
     }
 

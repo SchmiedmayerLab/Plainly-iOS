@@ -105,6 +105,18 @@ private final class WriteOutcome {
 }
 
 
+/// Firestore listeners that stop once their owner lets go of them.
+private final class ListenerRegistrations {
+    var all: [any ListenerRegistration] = []
+
+    deinit {
+        for registration in all {
+            registration.remove()
+        }
+    }
+}
+
+
 /// The participant's chats and survey answers in their longitudinal study, kept in sync with Firestore.
 ///
 /// Everything lives under `users/{uid}`: the device writes what the participant does and shows what the server
@@ -113,7 +125,6 @@ private final class WriteOutcome {
 @Observable
 final class ParticipantStudyData {
     let study: Study
-    let enrollment: Enrollment
     let timeline: EnrollmentTimeline
 
     /// The participant's chats, most recently active first.
@@ -126,7 +137,8 @@ final class ParticipantStudyData {
     private(set) var now = Date.now
 
     @ObservationIgnored private let userDocument: DocumentReference
-    @ObservationIgnored private var listeners: [any ListenerRegistration] = []
+    /// Removed when this goes away, so a study the participant left stops following Firestore.
+    @ObservationIgnored private let listeners = ListenerRegistrations()
     @ObservationIgnored private var hasLoadedChats = false
     @ObservationIgnored private var hasLoadedSurveys = false
 
@@ -162,7 +174,6 @@ final class ParticipantStudyData {
 
     init(userId: String, study: Study, enrollment: Enrollment) {
         self.study = study
-        self.enrollment = enrollment
         self.timeline = EnrollmentTimeline(enrolledAt: enrollment.enrolledAt, durationInDays: study.longitudinal?.durationInDays)
         self.userDocument = Firestore.firestore().collection("users").document(userId)
     }
@@ -177,10 +188,10 @@ final class ParticipantStudyData {
     // MARK: Listening
 
     func startListening() {
-        guard listeners.isEmpty else {
+        guard listeners.all.isEmpty else {
             return
         }
-        listeners.append(
+        listeners.all.append(
             userDocument.collection("chats")
                 .whereField("studyId", isEqualTo: study.id)
                 .addSnapshotListener { [weak self] snapshot, error in
@@ -189,7 +200,7 @@ final class ParticipantStudyData {
                     }
                 }
         )
-        listeners.append(
+        listeners.all.append(
             userDocument.collection("surveyResponses")
                 .whereField("studyId", isEqualTo: study.id)
                 .addSnapshotListener { [weak self] snapshot, error in
@@ -198,13 +209,6 @@ final class ParticipantStudyData {
                     }
                 }
         )
-    }
-
-    func stopListening() {
-        for listener in listeners {
-            listener.remove()
-        }
-        listeners.removeAll()
     }
 
     private func applyChats(_ snapshot: QuerySnapshot?, error: (any Error)?) {
