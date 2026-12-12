@@ -49,14 +49,15 @@ struct RootView: View {
 
     /// Whether the onboarding shows: until the participant went through it, and whenever they are in no study.
     private var needsOnboarding: Bool {
-        !didCompleteOnboarding || needsStudy
+        // A longitudinal participant whose account went missing can only be helped by the study team.
+        if case .unavailable = participantAccount?.state {
+            return false
+        }
+        return !didCompleteOnboarding || needsStudy
     }
 
     /// Whether the participant is in no study, which only the onboarding's last step changes.
     private var needsStudy: Bool {
-        if case .unavailable = participantAccount?.state {
-            return false
-        }
         if Plainly.launchSingleSessionStudy != nil || interpretationModule.currentStudy != nil {
             return false
         }

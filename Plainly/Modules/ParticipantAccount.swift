@@ -18,12 +18,13 @@ import UIKit
 ///
 /// There is no login: the first launch creates an anonymous account, and every later launch has to use that same
 /// one. A second account would split one participant's chats, answers and consent across two identities, so this
-/// module never creates one on its own once it created the first. It remembers that account's id in the keychain,
-/// which, like Firebase's own session, outlives a reinstall; if Firebase ever comes up without that account signed
-/// in, the participant is told to contact the study team instead of being given a fresh identity.
+/// module never creates one on its own once a longitudinal participant has one. It remembers that account's id in the
+/// keychain, which, like Firebase's own session, outlives a reinstall; if Firebase ever comes up without that account
+/// signed in, the participant is told to contact the study team instead of being given a fresh identity.
 ///
-/// The one account it does replace is that of a single session, which ends with the app (see ``Participation``):
-/// the next launch signs it out, so the next person who picks up the device starts with an account of their own.
+/// A single session's account is different: the session ends with the app (see ``Participation``), and the next
+/// launch signs its account out, so the next person who picks up the device starts with an account of their own. An
+/// account that took part in no longitudinal study is replaced, too, if Firebase loses it; nobody's data is split.
 ///
 /// The keychain is unreadable until the device is first unlocked after a restart, and iOS can launch an app
 /// before that. Firebase would then report no account, so nothing happens here until protected data is available.
@@ -37,7 +38,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
         case signedIn(userId: String)
         /// Creating the first account failed, most likely without a network connection; the next request retries.
         case failed
-        /// The account this device created is no longer signed in, and no other one may take its place.
+        /// The longitudinal participant's account is no longer signed in, and no other one may take its place.
         case unavailable(previousUserId: String)
     }
 
@@ -97,19 +98,23 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
 
     private func establishAccount() async {
         await waitForProtectedData()
-        if FeatureFlags.resetFirebaseAccount || participation.endedSingleSession {
+        if FeatureFlags.resetFirebaseAccount || participation.discardsAccount {
             try? await accountService.logout()
             anchor.clear()
+            if Auth.auth().currentUser == nil {
+                participation.discardedAccount()
+            }
         }
         if FeatureFlags.useSlowFirebaseAuth {
             try? await Task.sleep(for: .seconds(5))
         }
         if let user = Auth.auth().currentUser {
             adopt(user)
-        } else if let previousUserId = anchor.value {
+        } else if let previousUserId = anchor.value, participation.isLongitudinal {
             AppDiagnostics.firebase.fault("The participant's anonymous account is no longer signed in; not creating another one")
             state = .unavailable(previousUserId: previousUserId)
         } else {
+            anchor.clear()
             await signInIfNeverSignedIn()
         }
     }
@@ -151,9 +156,13 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
                 }
                 if let user {
                     self.adopt(user)
-                } else if let previousUserId = self.anchor.value {
+                } else if let previousUserId = self.anchor.value, self.participation.isLongitudinal {
                     AppDiagnostics.firebase.fault("The participant's anonymous account was signed out")
                     self.state = .unavailable(previousUserId: previousUserId)
+                } else if self.anchor.value != nil {
+                    // Nobody's study depends on this account; the next request signs in a new one.
+                    self.anchor.clear()
+                    self.state = .failed
                 }
             }
         }

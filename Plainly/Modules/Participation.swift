@@ -25,10 +25,24 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
     private enum Kind: String {
         case longitudinal
         case singleSession
+        /// A single session that ended, whose account is still to be signed out.
+        case endedSingleSession
     }
 
     /// Whether this launch ended the single session the app was terminated in.
     private(set) var endedSingleSession = false
+
+    /// Whether the account of a single session that ended is still to be signed out.
+    ///
+    /// Signing out waits for the network, so it may take more than the launch that ended the session.
+    var discardsAccount: Bool {
+        kind == .endedSingleSession
+    }
+
+    /// Whether the participant is enrolled in a longitudinal study, whose account nothing may replace.
+    var isLongitudinal: Bool {
+        kind == .longitudinal
+    }
 
     private let kindItem = DeviceKeychainItem(account: "participationKind")
 
@@ -60,7 +74,8 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
         guard kind == .singleSession else {
             return
         }
-        kind = nil
+        // Kept until the account is signed out, so that a launch cut short before then still discards it.
+        kind = .endedSingleSession
         endedSingleSession = true
         if !FeatureFlags.skipOnboarding {
             LocalPreferencesStore.standard[.onboardingFlowComplete] = false
@@ -80,5 +95,14 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
     /// Records that the participant is enrolled in a longitudinal study, which keeps them signed in from now on.
     func enrolledInLongitudinalStudy() {
         kind = .longitudinal
+    }
+
+    /// Records that the account of the single session that ended is signed out.
+    func discardedAccount() {
+        // A session started while signing out is the next person's, and ends with the app like any other.
+        guard kind == .endedSingleSession else {
+            return
+        }
+        kind = nil
     }
 }
