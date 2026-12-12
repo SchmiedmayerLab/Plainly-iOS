@@ -62,6 +62,7 @@ When running Plainly via Xcode, these launch arguments control how it starts (co
 - `--mode study`, the default from `UserStudyConfig.plist`: the onboarding ends where participants join a study, with an enrollment code or a study's QR code. In the simulator, a list of the studies stands in for the camera.
 - `--mode study:<study-id>` makes every launch about the study with that ID from `PlainlyStudyDefinitions`: a single-session study opens right away, and a longitudinal one takes only an enrollment code to it.
 - `--sampleHealthRecords` loads the bundled synthetic patients instead of health records.
+- `--simulateOffline` acts as if the device had no internet connection. Plainly needs one for everything, so while offline a notice covers the whole app, sheets included.
 
 A single session, joined with a QR code or a code for a single-session study, lasts until the app is terminated. The next launch signs its anonymous account out, forgets what its screening decided, and shows the onboarding again for the next person. A participant enrolled in a longitudinal study stays signed in.
 

@@ -26,6 +26,7 @@ struct RootView: View {
             .overlay {
                 OnboardingSheet(didComplete: $didCompleteOnboarding, isPresented: needsOnboarding)
             }
+            .coversAppWhileOffline()
     }
 
     @ViewBuilder private var content: some View {

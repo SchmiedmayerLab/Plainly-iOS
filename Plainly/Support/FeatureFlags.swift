@@ -89,6 +89,9 @@ enum FeatureFlags {
     /// Answers from the bundled synthetic patients instead of Health Records, for development without participant data.
     static let sampleHealthRecords = CommandLine.arguments.contains("--sampleHealthRecords")
 
+    /// Acts as if the device had no internet connection, so UI tests can see what the app does then.
+    static let simulateOffline = CommandLine.arguments.contains("--simulateOffline")
+
     /// Whether the app disable its firebase integration.
     ///
     /// - Note: if present, this option will take precedence over ``useFirebaseEmulator``.
