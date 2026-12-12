@@ -76,9 +76,9 @@ struct StoredMessage: Hashable {
 }
 
 
-/// The first of a write's acknowledgement and its timeout.
+/// The first of a Firestore acknowledgement and its timeout.
 @MainActor
-private final class WriteOutcome {
+final class WriteOutcome {
     private var result: Result<Void, any Error>?
     private var continuation: CheckedContinuation<Void, any Error>?
 

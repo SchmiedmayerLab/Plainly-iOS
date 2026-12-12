@@ -115,6 +115,7 @@ struct LongitudinalHomeView: View {
     @State private var presentedSurvey: SurveyOccurrence?
     @State private var surveyRequest: SurveyRequest?
     @State private var isConfirmingFinalization = false
+    @State private var finalizationState: ViewState = .idle
 
     var body: some View {
         NavigationStack {
@@ -170,7 +171,7 @@ struct LongitudinalHomeView: View {
             Button("LONGITUDINAL_ALERT_CANCEL", role: .cancel) {}
             Button("LONGITUDINAL_FINALIZE_ALERT_CONFIRM", role: .destructive) {
                 Task {
-                    await finalize()
+                    await finalizeOnRequest()
                 }
             }
         } message: {
@@ -179,10 +180,21 @@ struct LongitudinalHomeView: View {
         .task {
             await start()
         }
+        .viewStateAlert(state: $finalizationState)
         .task(id: data?.phase) {
             // The participant's time in the study is over: sign them out and start over, whether or not they finalized.
-            if data?.phase == .over {
-                await finalize()
+            // Retried while the app stays open, and at every launch, until their answers have all reached the study.
+            guard data?.phase == .over else {
+                return
+            }
+            while !Task.isCancelled {
+                do {
+                    try await finalize()
+                    return
+                } catch {
+                    AppDiagnostics.study.logError(error, context: "Finalizing participation after the wrap-up")
+                }
+                try? await Task.sleep(for: .seconds(30))
             }
         }
         .task(id: data?.nextScheduleChange) {
@@ -254,6 +266,8 @@ struct LongitudinalHomeView: View {
                     isConfirmingFinalization = true
                 }
             }
+            // Until the answers are read, a required survey that is still due would not show.
+            .disabled(!data.isLoaded || finalizationState == .processing)
             .accessibilityIdentifier("FinalizeParticipationButton")
         }
     }
@@ -329,11 +343,27 @@ extension LongitudinalHomeView {
         }
     }
 
+    /// Finalizes the participation the participant confirmed, unless a required survey became due in the meantime.
+    private func finalizeOnRequest() async {
+        if let survey = data?.blockingSurvey {
+            surveyRequest = SurveyRequest(occurrence: survey, purpose: .finalize)
+            return
+        }
+        finalizationState = .processing
+        do {
+            try await finalize()
+            finalizationState = .idle
+        } catch {
+            finalizationState = .error(AnyLocalizedError(error: error))
+        }
+    }
+
     /// Ends the participant's time in the study on this device, which takes them back to the onboarding.
-    private func finalize() async {
-        // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
-        interpretationModule.currentStudy = nil
-        await studyEnrollment.finalizeParticipation()
+    private func finalize() async throws {
+        try await studyEnrollment.finalizeParticipation {
+            // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
+            interpretationModule.currentStudy = nil
+        }
     }
 
     /// Reads the participant's data and gets the study's chat ready, with their health records.

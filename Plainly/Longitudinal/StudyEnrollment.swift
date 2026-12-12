@@ -83,6 +83,14 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
         }
     }
 
+    enum FinalizationError: LocalizedError {
+        case unsentAnswers
+
+        var errorDescription: String? {
+            String(localized: "Some of your answers have not reached the study yet. Connect to the internet and try again.")
+        }
+    }
+
     @ObservationIgnored @Dependency(ParticipantAccount.self) private var participantAccount
     @ObservationIgnored @Dependency(Participation.self) private var participation
     // periphery:ignore - declared so Firestore's settings are applied before the enrollment record is read
@@ -123,8 +131,15 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
     /// when they finalize their participation.
     ///
     /// Forgets the enrollment and signs the participant's account out, so the app starts over at the onboarding. The
-    /// study keeps everything they contributed under that account.
-    func finalizeParticipation() async {
+    /// study keeps everything they contributed under that account, which is why nothing happens until the server
+    /// confirmed every chat message and survey answer: Firestore keeps writes made offline per account, and nothing
+    /// would send them once the participant is signed out.
+    ///
+    /// - parameter leave: Forgets what else belongs to the study, right before the enrollment goes.
+    /// - Throws: ``FinalizationError/unsentAnswers`` if the server did not confirm the participant's answers in time.
+    func finalizeParticipation(leaving leave: () -> Void) async throws {
+        try await waitForPendingWrites(atMost: .seconds(10))
+        leave()
         // Marked first: a launch cut short from here on still signs the account out.
         participation.finishedLongitudinalStudy()
         listener?.remove()
@@ -132,6 +147,24 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
         state = .notEnrolled
         LocalPreferencesStore.standard[.onboardingFlowComplete] = false
         await participantAccount.replaceEndedAccount()
+    }
+
+    private func waitForPendingWrites(atMost timeout: Duration) async throws {
+        let outcome = WriteOutcome()
+        // Left running past the timeout: Firestore offers no way to stop waiting, and it ends once the writes reach the server.
+        Task { @MainActor in
+            do {
+                try await Firestore.firestore().waitForPendingWrites()
+                outcome.complete(with: nil)
+            } catch {
+                outcome.complete(with: error)
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: timeout)
+            outcome.complete(with: FinalizationError.unsentAnswers)
+        }
+        try await outcome.value
     }
 
     /// Looks up what `code` stands for without joining anything, so the app knows which mode it unlocks.
