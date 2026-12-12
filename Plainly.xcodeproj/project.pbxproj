@@ -34,6 +34,8 @@
 		80D371B12F7819080081BBA1 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 80D371B02F7819080081BBA1 /* FirebaseCore */; };
 		80D371B32F7819080081BBA1 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 80D371B22F7819080081BBA1 /* FirebaseFunctions */; };
 		9710D3562B84151F00E0A20F /* GroveChat in Frameworks */ = {isa = PBXBuildFile; productRef = 9710D3552B84151F00E0A20F /* GroveChat */; };
+		80A1B0012FB0000100000001 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 80A1B0022FB0000100000001 /* FirebaseFirestore */; };
+		80A1B0032FB0000100000001 /* GroveConsent in Frameworks */ = {isa = PBXBuildFile; productRef = 80A1B0042FB0000100000001 /* GroveConsent */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,6 +111,8 @@
 				9710D3562B84151F00E0A20F /* GroveChat in Frameworks */,
 				80C7595D2F78076C00DE9DEA /* FirebaseStorage in Frameworks */,
 				3A3B67303023AC1B00C229B0 /* GroveFirebaseConfiguration in Frameworks */,
+				80A1B0012FB0000100000001 /* FirebaseFirestore in Frameworks */,
+				80A1B0032FB0000100000001 /* GroveConsent in Frameworks */,
 			);
 		};
 		653A256428338800005D4D48 /* Frameworks */ = {
@@ -197,6 +201,8 @@
 				3A3B672D3023AC1300C229B0 /* GroveFirebaseAccount */,
 				3A3B672F3023AC1B00C229B0 /* GroveFirebaseConfiguration */,
 				3A3B67333023ACCB00C229B0 /* GroveFirebaseStorage */,
+				80A1B0022FB0000100000001 /* FirebaseFirestore */,
+				80A1B0042FB0000100000001 /* GroveConsent */,
 			);
 			productName = Plainly;
 			productReference = 653A254D283387FE005D4D48 /* Plainly.app */;
@@ -751,6 +757,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3A3B67223023ABD400C229B0 /* XCRemoteSwiftPackageReference "Grove" */;
 			productName = GroveChat;
+		};
+		80A1B0022FB0000100000001 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 80D371AF2F7819080081BBA1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		80A1B0042FB0000100000001 /* GroveConsent */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3A3B67223023ABD400C229B0 /* XCRemoteSwiftPackageReference "Grove" */;
+			productName = GroveConsent;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -19,6 +19,16 @@ extension Study {
         case duplicateTaskId(study: Study.ID, task: Study.Task.ID)
         /// The study pins a model that Plainly does not support.
         case unsupportedModel(study: Study.ID, model: String)
+        /// A longitudinal study defines guided tasks or an initial questionnaire, which its chats never present.
+        case longitudinalStudyWithSessionContent(study: Study.ID)
+        /// Two scheduled surveys share an identifier, so their responses would overwrite each other.
+        case duplicateSurveyId(study: Study.ID, survey: ScheduledSurvey.ID)
+        /// A scheduled survey's identifier cannot be part of a Firestore document id.
+        case invalidSurveyId(study: Study.ID, survey: ScheduledSurvey.ID)
+        /// A scheduled survey is never due: it repeats every zero days, or its first day is outside the study.
+        case unreachableSurvey(study: Study.ID, survey: ScheduledSurvey.ID)
+        /// A longitudinal study's wrap-up is too short: negative, or no day for a survey due the day the study ends.
+        case invalidWrapUp(study: Study.ID)
 
         public var description: String {
             switch self {
@@ -28,6 +38,16 @@ extension Study {
                 "Study '\(study)' uses the task id '\(task)' more than once."
             case let .unsupportedModel(study, model):
                 "Study '\(study)' uses the unsupported model '\(model)'."
+            case .longitudinalStudyWithSessionContent(let study):
+                "Longitudinal study '\(study)' defines tasks or an initial questionnaire, which it never presents."
+            case let .duplicateSurveyId(study, survey):
+                "Study '\(study)' uses the survey id '\(survey)' more than once."
+            case let .invalidSurveyId(study, survey):
+                "Study '\(study)' uses the survey id '\(survey)', which must be non-empty and free of '/'."
+            case let .unreachableSurvey(study, survey):
+                "Survey '\(survey)' of study '\(study)' is never due."
+            case .invalidWrapUp(let study):
+                "Study '\(study)' needs a wrap-up of at least one day for the survey due the day it ends, and never a negative one."
             }
         }
     }
@@ -51,7 +71,52 @@ extension Study {
             for task in study.tasks where !seenTaskIds.insert(task.id).inserted {
                 issues.append(.duplicateTaskId(study: study.id, task: task.id))
             }
+            if let longitudinal = study.longitudinal {
+                issues += longitudinalIssues(of: study, longitudinal)
+            }
         }
         return issues
+    }
+
+    private static func longitudinalIssues(of study: Study, _ longitudinal: Study.Longitudinal) -> [ValidationIssue] {
+        var issues: [ValidationIssue] = []
+        if !study.tasks.isEmpty || study.hasInitialQuestionnaire {
+            issues.append(.longitudinalStudyWithSessionContent(study: study.id))
+        }
+        var seenSurveyIds: Set<ScheduledSurvey.ID> = []
+        for survey in longitudinal.surveys {
+            if !seenSurveyIds.insert(survey.id).inserted {
+                issues.append(.duplicateSurveyId(study: study.id, survey: survey.id))
+            }
+            if survey.id.isEmpty || survey.id.contains("/") {
+                issues.append(.invalidSurveyId(study: study.id, survey: survey.id))
+            }
+            let firstDay = switch survey.schedule {
+            case .once(let day):
+                day
+            case let .repeating(interval, day):
+                interval > 0 ? day : -1
+            }
+            if firstDay < 0 || longitudinal.durationInDays.map({ firstDay > $0 }) == true {
+                issues.append(.unreachableSurvey(study: study.id, survey: survey.id))
+            }
+        }
+        let endsWithSurvey = longitudinal.durationInDays.map { lastDay in
+            longitudinal.surveys.contains { isDue($0, onDay: lastDay) }
+        } ?? false
+        if longitudinal.wrapUpInDays < 0 || (endsWithSurvey && longitudinal.wrapUpInDays < 1) {
+            issues.append(.invalidWrapUp(study: study.id))
+        }
+        return issues
+    }
+
+    /// Whether `survey` has an occurrence due on study day `day`.
+    private static func isDue(_ survey: ScheduledSurvey, onDay day: Int) -> Bool {
+        switch survey.schedule {
+        case .once(let dueDay):
+            dueDay == day
+        case let .repeating(interval, firstDay):
+            interval > 0 && day >= firstDay && (day - firstDay).isMultiple(of: interval)
+        }
     }
 }

@@ -240,6 +240,7 @@ final class FirebaseEndToEndTests: XCTestCase, Sendable {
             "--mode",
             "study:edu.stanford.plainly.languageStudy",
             "--useFirebaseEmulator",
+            "--resetFirebaseAccount",
             "--disableHealthRecords"
         ]
         if !keepRetainedReports {

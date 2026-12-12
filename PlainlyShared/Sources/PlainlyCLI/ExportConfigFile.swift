@@ -13,7 +13,10 @@ import PlainlyShared
 import PlainlyStudyDefinitions
 
 
-private let launchHelp: ArgumentHelp = "The app's launch mode. Defaults to study and should probably not be customized."
+private let launchHelp: ArgumentHelp = """
+    The app's launch mode: study, where participants join with a code or a QR code, or study:<id>, where every launch \
+    is for that study. Defaults to study.
+    """
 private let firebaseHelp: ArgumentHelp = "Firebase GoogleService-Info.plist file that should be embedded into the config file"
 
 
@@ -27,7 +30,7 @@ struct ExportConfigFile: ParsableCommand {
             """#
     )
 
-    @Option(name: [.customShort("l"), .customLong("launchMode")], help: launchHelp) var launchMode: AppLaunchMode = .study(studyId: nil)
+    @Option(name: [.customShort("l"), .customLong("launchMode")], help: launchHelp) var launchMode: AppLaunchMode = .join
 
     @Option(name: [.customShort("f"), .customLong("firebaseConfig")], help: firebaseHelp) var firebaseConfigFilePath: URL?
 
@@ -71,11 +74,7 @@ struct ExportConfigFile: ParsableCommand {
 
 extension AppLaunchMode: ExpressibleByArgument {
     public static var allValueStrings: [String] {
-        var allOptions = [Self.test, .study(studyId: nil)]
-        for study in Study.allStudies {
-            allOptions.append(.study(studyId: study.id))
-        }
-        return allOptions.map(\.rawValue)
+        ([Self.join] + Study.allStudies.map { .study(id: $0.id) }).map(\.rawValue)
     }
 }
 

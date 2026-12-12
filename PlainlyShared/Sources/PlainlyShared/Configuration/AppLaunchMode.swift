@@ -7,36 +7,34 @@
 //
 
 import Foundation
-
-
+/// How the app starts, as its configuration file or the `--mode` launch argument says.
 public enum AppLaunchMode: Equatable, Sendable {
-    /// The app runs against bundled sample data, without requiring health records.
-    case test
-    /// The app is used to select and enroll in a study.
-    /// - parameter studyId: Optional; the id of the study which the app should automatically start upon launch,
-    case study(studyId: String?)
+    /// The participant joins a study at the end of the onboarding: with an enrollment code, or with the QR code of a
+    /// single-session study.
+    case join
+    /// Every launch is for one study: a single-session study opens right away, and a longitudinal one asks only for
+    /// an enrollment code to it.
+    case study(id: String)
 }
 
 
 extension AppLaunchMode: RawRepresentable, Codable {
+    /// `study` and `study:<id>`, the values configuration files and launch arguments have always used.
     public var rawValue: String {
         switch self {
-        case .test:
-            "test"
-        case .study(studyId: .none):
+        case .join:
             "study"
-        case .study(studyId: .some(let studyId)):
-            "study:\(studyId)"
+        case .study(let id):
+            "study:\(id)"
         }
     }
-    
+
     public init?(rawValue: String) {
-        if rawValue == Self.test.rawValue {
-            self = .test
-        } else if rawValue == Self.study(studyId: nil).rawValue {
-            self = .study(studyId: nil)
-        } else if rawValue.starts(with: "study:"), let colonIdx = rawValue.firstIndex(of: ":") {
-            self = .study(studyId: String(rawValue[rawValue.index(after: colonIdx)...]))
+        let studyPrefix = "study:"
+        if rawValue == "study" {
+            self = .join
+        } else if rawValue.hasPrefix(studyPrefix), rawValue.count > studyPrefix.count {
+            self = .study(id: String(rawValue.dropFirst(studyPrefix.count)))
         } else {
             return nil
         }

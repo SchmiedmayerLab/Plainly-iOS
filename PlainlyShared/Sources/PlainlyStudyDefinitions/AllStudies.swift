@@ -17,7 +17,7 @@ extension Study {
 
     /// Studies that only exist to try something out, which development builds offer next to ``allStudies``.
     public static var previewStudies: [Study] {
-        [.voiceDemo]
+        [.voiceDemo, .longitudinalDemo]
     }
 }
 

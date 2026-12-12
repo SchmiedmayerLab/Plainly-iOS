@@ -19,6 +19,8 @@ enum StudyQRCodeHandler {
         case expiredTimestamp
         /// Unable to find a study for the specified id
         case unknownStudy
+        /// The study runs over weeks, which participants join with an enrollment code and their own consent.
+        case requiresEnrollmentCode
 
         /// What the scanner tells the participant, who can act on none of it but should know which it is.
         var reason: LocalizedStringResource {
@@ -29,6 +31,8 @@ enum StudyQRCodeHandler {
                 "This enrollment code has expired. Ask for a new one."
             case .unknownStudy:
                 "This code belongs to a study this version of Plainly does not know."
+            case .requiresEnrollmentCode:
+                "This study is joined with an enrollment code, not a QR code."
             }
         }
     }
@@ -47,6 +51,9 @@ enum StudyQRCodeHandler {
         }
         guard let study = Study.enrollable(withId: payload.studyId) else {
             throw .unknownStudy
+        }
+        guard !study.isLongitudinal else {
+            throw .requiresEnrollmentCode
         }
         if let expirationTimestamp = payload.expires, expirationTimestamp < .now {
             throw .expiredTimestamp

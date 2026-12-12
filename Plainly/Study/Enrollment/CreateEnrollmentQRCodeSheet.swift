@@ -81,7 +81,7 @@ struct CreateEnrollmentQRCodeSheet: View {
                         .tag(Study.ID?.none)
                         .selectionDisabled()
                     Divider()
-                    ForEach(Study.enrollable) { study in
+                    ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
                         Text(study.title)
                             .tag(study.id)
                     }

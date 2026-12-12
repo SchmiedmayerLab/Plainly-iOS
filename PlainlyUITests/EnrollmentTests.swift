@@ -25,7 +25,7 @@ final class EnrollmentTests: XCTestCase {
         app.launch()
 
         let scan = app.buttons["Scan QR Code"].firstMatch
-        XCTAssert(scan.waitForExistence(timeout: 20), "Without a study, the home offers to enrol.")
+        XCTAssert(scan.waitForExistence(timeout: 20), "Without a study, the onboarding's last step offers to scan its code.")
         scan.tap()
 
         XCTAssert(app.navigationBars["Choose a Study"].waitForExistence(timeout: 5), "The scanner's place lists the studies in a simulator.")

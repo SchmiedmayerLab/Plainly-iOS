@@ -318,12 +318,14 @@ extension View {
     /// - Note: The caller is responsible for dismissing the sheet.
     ///
     /// - parameter isPresented: Controls the visibility of the sheet.
+    /// - parameter onDismiss: Called once the sheet is gone, which is when a presentation that follows from a code can begin.
     /// - parameter onSuccess: A closure that is called with the first QR the scanner has found.
     func qrCodeScanningSheet(
         isPresented: Binding<Bool>,
+        onDismiss: @escaping @MainActor () -> Void,
         onSuccess: @escaping @Sendable @MainActor (_ payload: String) -> QRCodeScanningResponse
     ) -> some View {
-        self.sheet(isPresented: isPresented) {
+        self.sheet(isPresented: isPresented, onDismiss: onDismiss) {
             ScanQRCodeSheet(onSuccess: onSuccess)
         }
     }

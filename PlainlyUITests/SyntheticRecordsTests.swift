@@ -11,12 +11,19 @@ import XCTest
 
 @MainActor
 final class SyntheticRecordsTests: XCTestCase, Sendable {
-    /// Test mode substitutes the bundled synthetic patients for health records, so the study can be
+    /// `--sampleHealthRecords` substitutes the bundled synthetic patients for health records, so a study can be
     /// exercised without granting HealthKit access.
-    func testTestModeLoadsSyntheticRecords() throws {
+    func testSampleHealthRecordsLoad() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--skipOnboarding", "--mode", "test", "--disableFirebase", "--disableHealthRecords"]
+        app.launchArguments = [
+            "--skipOnboarding",
+            "--mode",
+            "study:edu.stanford.plainly.usabilityStudy",
+            "--sampleHealthRecords",
+            "--disableFirebase",
+            "--disableHealthRecords"
+        ]
         app.launch()
 
         XCTAssertTrue(
