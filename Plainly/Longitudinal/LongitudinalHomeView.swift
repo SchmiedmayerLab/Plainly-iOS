@@ -360,9 +360,17 @@ extension LongitudinalHomeView {
 
     /// Ends the participant's time in the study on this device, which takes them back to the onboarding.
     private func finalize() async throws {
-        try await studyEnrollment.finalizeParticipation {
-            // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
-            interpretationModule.currentStudy = nil
+        // Nothing new may start: finalizing only waits for the messages and answers already on their way.
+        data?.setFinalizing(true)
+        presentedSurvey = nil
+        do {
+            try await studyEnrollment.finalizeParticipation {
+                // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
+                interpretationModule.currentStudy = nil
+            }
+        } catch {
+            data?.setFinalizing(false)
+            throw error
         }
     }
 

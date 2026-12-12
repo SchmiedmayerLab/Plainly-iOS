@@ -124,6 +124,14 @@ private final class ListenerRegistrations {
 @MainActor
 @Observable
 final class ParticipantStudyData {
+    enum WriteError: LocalizedError {
+        case finalizing
+
+        var errorDescription: String? {
+            String(localized: "Your participation is being finalized, so this answer can no longer be saved.")
+        }
+    }
+
     let study: Study
     let timeline: EnrollmentTimeline
 
@@ -135,6 +143,9 @@ final class ParticipantStudyData {
     private(set) var isLoaded = false
     /// The moment what is due is worked out for, moved on by ``refresh()``.
     private(set) var now = Date.now
+    /// Whether the participation is being finalized, which takes no more chat messages or survey answers: finalizing
+    /// waits for the ones on their way to the server, and nothing would send a later one once the account is gone.
+    private(set) var isFinalizing = false
 
     @ObservationIgnored private let userDocument: DocumentReference
     /// Removed when this goes away, so a study the participant left stops following Firestore.
@@ -192,6 +203,11 @@ final class ParticipantStudyData {
     /// Moves the schedule to the present, e.g. when the app comes back to the foreground.
     func refresh() {
         now = .now
+    }
+
+    /// Takes no more messages or answers from now on, or again once finalizing failed.
+    func setFinalizing(_ isFinalizing: Bool) {
+        self.isFinalizing = isFinalizing
     }
 
     // MARK: Listening
@@ -272,6 +288,10 @@ final class ParticipantStudyData {
     /// Writes are not awaited: Firestore applies them to its cache at once and sends them in order once it can,
     /// so the chat is created on the server before the message that needs it.
     func save(_ message: StoredMessage, inChat chatId: ChatSummary.ID, createsChat: Bool) {
+        guard !isFinalizing else {
+            AppDiagnostics.chat.warning("Not saving a message while the participation is being finalized")
+            return
+        }
         let chat = userDocument.collection("chats").document(chatId)
         let preview = String(message.content.prefix(200))
         if createsChat {
@@ -319,6 +339,9 @@ final class ParticipantStudyData {
         startedAt: Date,
         locale: Locale
     ) async throws {
+        guard !isFinalizing else {
+            throw WriteError.finalizing
+        }
         let survey = occurrence.survey
         let completedAt = Date.now
         var data: [String: Any] = [
