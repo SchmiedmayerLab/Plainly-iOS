@@ -13,10 +13,11 @@ import UIKit
 
 /// What this device's participant takes part in, which decides what is left of it once the app was terminated.
 ///
-/// A longitudinal participant stays signed in for the length of their study. A single session belongs to whoever
-/// holds the device, so it ends with the app: the next launch signs its account out, forgets what the device's
-/// screening decided, and starts the next person at the onboarding. iOS gives an app no reliable chance to do this
-/// when it is terminated, so it happens at the next launch, before anything reads the account or those decisions.
+/// A longitudinal participant stays signed in for the length of their study and its wrap-up, and is signed out once
+/// that is over or they finalize their participation. A single session belongs to whoever holds the device, so it
+/// ends with the app: the next launch signs its account out, forgets what the device's screening decided, and starts
+/// the next person at the onboarding. iOS gives an app no reliable chance to do this when it is terminated, so it
+/// happens at the next launch, before anything reads the account or those decisions.
 ///
 /// What the device takes part in is kept in the keychain next to the account it describes: a reinstall keeps that
 /// account but not the app's preferences, and a longitudinal participant must never lose theirs.
@@ -25,18 +26,18 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
     private enum Kind: String {
         case longitudinal
         case singleSession
-        /// A single session that ended, whose account is still to be signed out.
-        case endedSingleSession
+        /// A participation that ended, a single session or a longitudinal study, whose account is still to be signed out.
+        case ended
     }
 
     /// Whether this launch ended the single session the app was terminated in.
     private(set) var endedSingleSession = false
 
-    /// Whether the account of a single session that ended is still to be signed out.
+    /// Whether the account of a participation that ended is still to be signed out.
     ///
-    /// Signing out waits for the network, so it may take more than the launch that ended the session.
+    /// Signing out waits for the network, so it may take more than the launch that ended the participation.
     var discardsAccount: Bool {
-        kind == .endedSingleSession
+        kind == .ended
     }
 
     /// Whether the participant is enrolled in a longitudinal study, whose account nothing may replace.
@@ -75,7 +76,7 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
             return
         }
         // Kept until the account is signed out, so that a launch cut short before then still discards it.
-        kind = .endedSingleSession
+        kind = .ended
         endedSingleSession = true
         if !FeatureFlags.skipOnboarding {
             LocalPreferencesStore.standard[.onboardingFlowComplete] = false
@@ -97,10 +98,15 @@ final class Participation: Module, EnvironmentAccessible, Sendable {
         kind = .longitudinal
     }
 
-    /// Records that the account of the single session that ended is signed out.
+    /// Records that the participant's time in their longitudinal study is over, whose account is to be signed out now.
+    func finishedLongitudinalStudy() {
+        kind = .ended
+    }
+
+    /// Records that the account of the participation that ended is signed out.
     func discardedAccount() {
         // A session started while signing out is the next person's, and ends with the app like any other.
-        guard kind == .endedSingleSession else {
+        guard kind == .ended else {
             return
         }
         kind = nil

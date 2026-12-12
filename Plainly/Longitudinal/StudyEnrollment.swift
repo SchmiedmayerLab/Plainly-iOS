@@ -119,6 +119,21 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
         }
     }
 
+    /// Ends the participant's time in their longitudinal study on this device: at the end of its wrap-up, or earlier
+    /// when they finalize their participation.
+    ///
+    /// Forgets the enrollment and signs the participant's account out, so the app starts over at the onboarding. The
+    /// study keeps everything they contributed under that account.
+    func finalizeParticipation() async {
+        // Marked first: a launch cut short from here on still signs the account out.
+        participation.finishedLongitudinalStudy()
+        listener?.remove()
+        listener = nil
+        state = .notEnrolled
+        LocalPreferencesStore.standard[.onboardingFlowComplete] = false
+        await participantAccount.replaceEndedAccount()
+    }
+
     /// Looks up what `code` stands for without joining anything, so the app knows which mode it unlocks.
     func lookUp(_ code: EnrollmentCode) async throws -> CodeLookup {
         _ = try await participantAccount.userId()

@@ -107,7 +107,14 @@ struct LongitudinalChatView: View {
     }
 
     @ViewBuilder private var lockBanner: some View {
-        if let survey = model.data.blockingSurvey {
+        // Once the study ended, no survey reopens the chat, not even a closing one that is still due.
+        if !model.data.isActive {
+            Label("LONGITUDINAL_CHAT_LOCKED_ENDED", systemImage: "flag.checkered")
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.bar)
+        } else if let survey = model.data.blockingSurvey {
             HStack {
                 Label("LONGITUDINAL_CHAT_LOCKED_SURVEY", systemImage: "lock.fill")
                     .font(.subheadline)
@@ -120,12 +127,6 @@ struct LongitudinalChatView: View {
             }
             .padding()
             .background(.bar)
-        } else if !model.data.isActive {
-            Label("LONGITUDINAL_CHAT_LOCKED_ENDED", systemImage: "flag.checkered")
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.bar)
         }
     }
 

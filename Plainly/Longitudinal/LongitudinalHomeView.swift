@@ -17,8 +17,6 @@ import SwiftUI
 /// A survey that is due, shown as a card at the top of the home. The participant opens it with a tap.
 private struct SurveyCard: View {
     let occurrence: SurveyOccurrence
-    /// Whether chats stay closed until this survey is answered.
-    let blocksChats: Bool
 
     var body: some View {
         HStack(spacing: 14) {
@@ -34,9 +32,11 @@ private struct SurveyCard: View {
                     .foregroundStyle(Color.accentColor)
                 Text(occurrence.survey.title)
                     .font(.headline)
-                Text(blocksChats ? "LONGITUDINAL_SURVEY_CARD_BLOCKING" : "LONGITUDINAL_SURVEY_CARD_PROMPT")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if !occurrence.survey.isMandatory {
+                    Text("LONGITUDINAL_SURVEY_CARD_PROMPT")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -79,17 +79,31 @@ private struct ChatRow: View {
 ///
 /// The participant starts a chat whenever they like and can open any earlier one, most recently active first.
 /// Each survey that is due sits as a card at the top until the participant taps it and answers it; a mandatory one
-/// keeps every chat closed until then.
+/// keeps every chat closed until then, and starting one says so. Once the study ends, a wrap-up thanks the
+/// participant and leaves their chats to read; when it is over, or when they finalize their participation earlier,
+/// the app signs them out and starts over.
 struct LongitudinalHomeView: View {
     private enum ChatRoute: Hashable {
         case new(UUID)
         case existing(ChatSummary.ID)
     }
 
+    /// A mandatory survey that has to be answered before what the participant asked for.
+    private struct SurveyRequest {
+        enum Purpose {
+            case chat
+            case finalize
+        }
+
+        let occurrence: SurveyOccurrence
+        let purpose: Purpose
+    }
+
     let study: Study
     let enrollment: Enrollment
 
     @Environment(ParticipantAccount.self) private var participantAccount
+    @Environment(StudyEnrollment.self) private var studyEnrollment
     @Environment(FHIRInterpretationModule.self) private var interpretationModule
     @Environment(PlainlyStandard.self) private var standard
     @Environment(\.scenePhase) private var scenePhase
@@ -99,6 +113,8 @@ struct LongitudinalHomeView: View {
     @State private var isPreparingChat = true
     @State private var route: ChatRoute?
     @State private var presentedSurvey: SurveyOccurrence?
+    @State private var surveyRequest: SurveyRequest?
+    @State private var isConfirmingFinalization = false
 
     var body: some View {
         NavigationStack {
@@ -133,8 +149,41 @@ struct LongitudinalHomeView: View {
                 ScheduledSurveySheet(occurrence: occurrence, data: data)
             }
         }
+        .alert(
+            "LONGITUDINAL_SURVEY_ALERT_TITLE",
+            isPresented: Binding(get: { surveyRequest != nil }, set: { if !$0 { surveyRequest = nil } }),
+            presenting: surveyRequest
+        ) { request in
+            Button("LONGITUDINAL_ALERT_CANCEL", role: .cancel) {}
+            Button("LONGITUDINAL_SURVEY_ALERT_OPEN") {
+                presentedSurvey = request.occurrence
+            }
+        } message: { request in
+            switch request.purpose {
+            case .chat:
+                Text("LONGITUDINAL_SURVEY_ALERT_CHAT \(request.occurrence.survey.title)")
+            case .finalize:
+                Text("LONGITUDINAL_SURVEY_ALERT_FINALIZE \(request.occurrence.survey.title)")
+            }
+        }
+        .alert("LONGITUDINAL_FINALIZE_ALERT_TITLE", isPresented: $isConfirmingFinalization) {
+            Button("LONGITUDINAL_ALERT_CANCEL", role: .cancel) {}
+            Button("LONGITUDINAL_FINALIZE_ALERT_CONFIRM", role: .destructive) {
+                Task {
+                    await finalize()
+                }
+            }
+        } message: {
+            Text("LONGITUDINAL_FINALIZE_ALERT_MESSAGE")
+        }
         .task {
             await start()
+        }
+        .task(id: data?.phase) {
+            // The participant's time in the study is over: sign them out and start over, whether or not they finalized.
+            if data?.phase == .over {
+                await finalize()
+            }
         }
         .task(id: data?.nextScheduleChange) {
             await refreshAtNextScheduleChange()
@@ -150,17 +199,22 @@ struct LongitudinalHomeView: View {
         List {
             surveyCards(data)
             statusSection(data)
+            if data.phase == .wrappingUp {
+                finalizationSection(data)
+            }
             chatsSection(data)
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    route = .new(UUID())
-                } label: {
-                    Label("LONGITUDINAL_NEW_CHAT", systemImage: "square.and.pencil")
+            if data.isActive {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        startNewChat(data)
+                    } label: {
+                        Label("LONGITUDINAL_NEW_CHAT", systemImage: "square.and.pencil")
+                    }
+                    .disabled(!data.isLoaded || isPreparingChat)
+                    .accessibilityIdentifier("NewChatButton")
                 }
-                .disabled(!data.canChat || isPreparingChat)
-                .accessibilityIdentifier("NewChatButton")
             }
         }
     }
@@ -178,14 +232,29 @@ struct LongitudinalHomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
-                    Label("LONGITUDINAL_STUDY_COMPLETED", systemImage: "flag.checkered")
+                    Label("LONGITUDINAL_WRAP_UP_TITLE", systemImage: "heart.fill")
                         .font(.headline)
-                    Text("LONGITUDINAL_STUDY_COMPLETED_DESCRIPTION")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    if let lastDay = data.timeline.wrapUpEndDate.flatMap({ Calendar.current.date(byAdding: .day, value: -1, to: $0) }) {
+                        Text("LONGITUDINAL_WRAP_UP_DESCRIPTION \(lastDay, format: .dateTime.month(.wide).day())")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .padding(.vertical, 4)
+        }
+    }
+
+    private func finalizationSection(_ data: ParticipantStudyData) -> some View {
+        Section {
+            Button("LONGITUDINAL_FINALIZE") {
+                if let survey = data.blockingSurvey {
+                    surveyRequest = SurveyRequest(occurrence: survey, purpose: .finalize)
+                } else {
+                    isConfirmingFinalization = true
+                }
+            }
+            .accessibilityIdentifier("FinalizeParticipationButton")
         }
     }
 
@@ -196,7 +265,7 @@ struct LongitudinalHomeView: View {
                 Button {
                     presentedSurvey = occurrence
                 } label: {
-                    SurveyCard(occurrence: occurrence, blocksChats: occurrence.survey.isMandatory && data.isActive)
+                    SurveyCard(occurrence: occurrence)
                 }
                 .foregroundStyle(.primary)
                 .listRowBackground(Color.accentColor.opacity(0.12))
@@ -208,10 +277,10 @@ struct LongitudinalHomeView: View {
     @ViewBuilder
     private func chatsSection(_ data: ParticipantStudyData) -> some View {
         Section {
-            if data.chats.isEmpty {
-                let canStart = data.canChat && !isPreparingChat
+            if data.chats.isEmpty && data.isActive {
+                let canStart = data.isLoaded && !isPreparingChat
                 Button {
-                    route = .new(UUID())
+                    startNewChat(data)
                 } label: {
                     Label("LONGITUDINAL_START_FIRST_CHAT", systemImage: "plus.bubble")
                 }
@@ -246,6 +315,25 @@ struct LongitudinalHomeView: View {
             presentedSurvey: $presentedSurvey
         )
         .id(route)
+    }
+}
+
+
+extension LongitudinalHomeView {
+    /// Opens a new chat, or says which survey has to be answered first.
+    private func startNewChat(_ data: ParticipantStudyData) {
+        if let survey = data.blockingSurvey {
+            surveyRequest = SurveyRequest(occurrence: survey, purpose: .chat)
+        } else {
+            route = .new(UUID())
+        }
+    }
+
+    /// Ends the participant's time in the study on this device, which takes them back to the onboarding.
+    private func finalize() async {
+        // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
+        interpretationModule.currentStudy = nil
+        await studyEnrollment.finalizeParticipation()
     }
 
     /// Reads the participant's data and gets the study's chat ready, with their health records.

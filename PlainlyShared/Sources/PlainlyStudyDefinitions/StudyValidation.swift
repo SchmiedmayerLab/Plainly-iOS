@@ -27,6 +27,8 @@ extension Study {
         case invalidSurveyId(study: Study.ID, survey: ScheduledSurvey.ID)
         /// A scheduled survey is never due: it repeats every zero days, or its first day is outside the study.
         case unreachableSurvey(study: Study.ID, survey: ScheduledSurvey.ID)
+        /// A longitudinal study's wrap-up is too short: negative, or no day for a survey due the day the study ends.
+        case invalidWrapUp(study: Study.ID)
 
         public var description: String {
             switch self {
@@ -44,6 +46,8 @@ extension Study {
                 "Study '\(study)' uses the survey id '\(survey)', which must be non-empty and free of '/'."
             case let .unreachableSurvey(study, survey):
                 "Survey '\(survey)' of study '\(study)' is never due."
+            case .invalidWrapUp(let study):
+                "Study '\(study)' needs a wrap-up of at least one day for the survey due the day it ends, and never a negative one."
             }
         }
     }
@@ -97,6 +101,22 @@ extension Study {
                 issues.append(.unreachableSurvey(study: study.id, survey: survey.id))
             }
         }
+        let endsWithSurvey = longitudinal.durationInDays.map { lastDay in
+            longitudinal.surveys.contains { isDue($0, onDay: lastDay) }
+        } ?? false
+        if longitudinal.wrapUpInDays < 0 || (endsWithSurvey && longitudinal.wrapUpInDays < 1) {
+            issues.append(.invalidWrapUp(study: study.id))
+        }
         return issues
+    }
+
+    /// Whether `survey` has an occurrence due on study day `day`.
+    private static func isDue(_ survey: ScheduledSurvey, onDay day: Int) -> Bool {
+        switch survey.schedule {
+        case .once(let dueDay):
+            dueDay == day
+        case let .repeating(interval, firstDay):
+            interval > 0 && day >= firstDay && (day - firstDay).isMultiple(of: interval)
+        }
     }
 }

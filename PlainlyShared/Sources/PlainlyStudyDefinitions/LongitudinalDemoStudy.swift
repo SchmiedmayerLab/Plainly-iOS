@@ -32,6 +32,7 @@ extension Study {
             tasks: [],
             longitudinal: Longitudinal(
                 durationInDays: 28,
+                wrapUpInDays: 3,
                 consentDocument: "LongitudinalDemoConsent",
                 surveys: [
                     ScheduledSurvey(

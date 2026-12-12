@@ -23,8 +23,9 @@ import UIKit
 /// signed in, the participant is told to contact the study team instead of being given a fresh identity.
 ///
 /// A single session's account is different: the session ends with the app (see ``Participation``), and the next
-/// launch signs its account out, so the next person who picks up the device starts with an account of their own. An
-/// account that took part in no longitudinal study is replaced, too, if Firebase loses it; nobody's data is split.
+/// launch signs its account out, so the next person who picks up the device starts with an account of their own. The
+/// same happens to a longitudinal participant's account once their study and its wrap-up are over. An account that
+/// took part in no longitudinal study is replaced, too, if Firebase loses it; nobody's data is split.
 ///
 /// The keychain is unreadable until the device is first unlocked after a restart, and iOS can launch an app
 /// before that. Firebase would then report no account, so nothing happens here until protected data is available.
@@ -62,6 +63,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
     private(set) var state: State = .signingIn
 
     @ObservationIgnored private var signInTask: Task<Void, Never>?
+    @ObservationIgnored private var replacementTask: Task<Void, Never>?
     @ObservationIgnored private var authStateListener: AuthStateDidChangeListenerHandle?
     /// The account this device created, which outlives a reinstall.
     @ObservationIgnored private let anchor = DeviceKeychainItem(account: "anonymousUserId")
@@ -83,6 +85,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
     /// Retries a first sign-in that failed; never replaces an account that went missing.
     func userId() async throws -> String {
         await signInTask?.value
+        await replacementTask?.value
         if state == .failed {
             await signInIfNeverSignedIn()
         }
@@ -94,6 +97,28 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
         case .signingIn, .failed:
             throw AccountError.notSignedIn
         }
+    }
+
+    /// Signs out the account of a participation that ended and signs in a new one, so the device starts over.
+    ///
+    /// The study keeps everything the participant contributed under the old account. If signing out fails, the next
+    /// launch tries again.
+    func replaceEndedAccount() async {
+        await signInTask?.value
+        let task = Task {
+            guard participation.discardsAccount else {
+                return
+            }
+            try? await accountService.logout()
+            anchor.clear()
+            guard Auth.auth().currentUser == nil else {
+                return
+            }
+            participation.discardedAccount()
+            await signInIfNeverSignedIn()
+        }
+        replacementTask = task
+        await task.value
     }
 
     private func establishAccount() async {

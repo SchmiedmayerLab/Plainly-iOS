@@ -69,6 +69,11 @@ extension Study {
         /// The study runs on days `0..<durationInDays`. Chats close once it ends, but a survey scheduled on the
         /// last day, such as a closing questionnaire, can still be answered.
         public let durationInDays: Int?
+        /// How many days after the study ends participants can still read their chats and answer a closing survey.
+        ///
+        /// The app then thanks them and offers to finalize their participation; once the wrap-up is over, it signs
+        /// them out and starts over. A study that ends with a survey needs at least one day for it.
+        public let wrapUpInDays: Int
         /// The name of the study's consent document, a Markdown file in the app bundle, without its extension.
         ///
         /// `nil` for a study whose consent is collected outside the app; its enrollment codes then have to be issued with
@@ -77,8 +82,9 @@ extension Study {
         /// The surveys participants answer outside of any chat.
         public let surveys: [ScheduledSurvey]
 
-        public init(durationInDays: Int?, consentDocument: String?, surveys: [ScheduledSurvey]) {
+        public init(durationInDays: Int?, wrapUpInDays: Int, consentDocument: String?, surveys: [ScheduledSurvey]) {
             self.durationInDays = durationInDays
+            self.wrapUpInDays = wrapUpInDays
             self.consentDocument = consentDocument
             self.surveys = surveys
         }

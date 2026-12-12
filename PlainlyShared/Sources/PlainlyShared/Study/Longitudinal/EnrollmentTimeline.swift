@@ -36,9 +36,21 @@ public struct SurveyOccurrence: Hashable, Sendable, Identifiable {
 /// Days follow the participant's calendar rather than 24-hour periods, so a weekly survey is due on the same
 /// weekday every week, however late in the day they enrolled.
 public struct EnrollmentTimeline: Hashable, Sendable {
+    /// Where the study stands for the participant.
+    public enum Phase: Hashable, Sendable {
+        /// The study runs, and its chats are open.
+        case running
+        /// The study ended: its chats are closed, but the participant can still read them and answer a closing survey.
+        case wrappingUp
+        /// The wrap-up is over too, and with it the participant's time in the study.
+        case over
+    }
+
     public let enrolledAt: Date
     /// How many days the study runs; `nil` for no end.
     public let durationInDays: Int?
+    /// How many days the wrap-up after the study's end lasts.
+    public let wrapUpInDays: Int
     public let calendar: Calendar
 
     /// When the study ends for this participant, or `nil` if it does not.
@@ -46,9 +58,15 @@ public struct EnrollmentTimeline: Hashable, Sendable {
         durationInDays.map(startOfDay)
     }
 
-    public init(enrolledAt: Date, durationInDays: Int?, calendar: Calendar = .current) {
+    /// When the wrap-up after the study ends, which is when the participant's time in it is over.
+    public var wrapUpEndDate: Date? {
+        durationInDays.map { startOfDay($0 + wrapUpInDays) }
+    }
+
+    public init(enrolledAt: Date, durationInDays: Int?, wrapUpInDays: Int = 0, calendar: Calendar = .current) {
         self.enrolledAt = enrolledAt
         self.durationInDays = durationInDays
+        self.wrapUpInDays = wrapUpInDays
         self.calendar = calendar
     }
 
@@ -70,7 +88,19 @@ public struct EnrollmentTimeline: Hashable, Sendable {
 
     /// Whether the study is still running at `date`, which is what keeps its chats open.
     public func isActive(at date: Date) -> Bool {
-        durationInDays.map { day(of: date) < $0 } ?? true
+        phase(at: date) == .running
+    }
+
+    /// Where the study stands at `date`.
+    public func phase(at date: Date) -> Phase {
+        guard let durationInDays else {
+            return .running
+        }
+        let today = day(of: date)
+        if today < durationInDays {
+            return .running
+        }
+        return today < durationInDays + wrapUpInDays ? .wrappingUp : .over
     }
 
     /// Whether a survey can be due on study day `day`: the study's last day still counts, so it can close with one.

@@ -12,24 +12,26 @@ import XCTestExtensions
 
 
 /// Walks a participant through a longitudinal study against the Firebase emulators: joining with a code, signing the
-/// consent, answering the baseline survey, chatting, and finding the chat again after a relaunch.
+/// consent, answering the baseline survey, chatting, finding the chat again after a relaunch, and the study's end.
 @MainActor
 final class LongitudinalStudyTests: XCTestCase, Sendable {
     private static let studyId = "edu.stanford.plainly.longitudinalDemo"
     private static let userMessage = "What does my latest lab result mean?"
+
+    private static var firestoreDocuments: String {
+        let host = ProcessInfo.processInfo.environment["FIRESTORE_EMULATOR_HOST"] ?? "127.0.0.1:8080"
+        return "http://\(host)/v1/projects/demo-plainly/databases/(default)/documents"
+    }
 
     private var expectedResponse: String {
         ProcessInfo.processInfo.environment["PLAINLY_MOCK_CHAT_RESPONSE"] ?? "Plainly Firebase end-to-end response."
     }
 
     /// Creates a single-use code in the Firestore emulator, which accepts any write from its owner token.
-    private static func createEnrollmentCode() async throws -> String {
+    private static func createEnrollmentCode(participantId: String) async throws -> String {
         let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
         let code = String((0..<8).compactMap { _ in alphabet.randomElement() })
-        let host = ProcessInfo.processInfo.environment["FIRESTORE_EMULATOR_HOST"] ?? "127.0.0.1:8080"
-        let url = try XCTUnwrap(URL(
-            string: "http://\(host)/v1/projects/demo-plainly/databases/(default)/documents/enrollmentCodes?documentId=\(code)"
-        ))
+        let url = try XCTUnwrap(URL(string: "\(firestoreDocuments)/enrollmentCodes?documentId=\(code)"))
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer owner", forHTTPHeaderField: "Authorization")
@@ -37,7 +39,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "fields": [
                 "studyId": ["stringValue": studyId],
-                "participantId": ["stringValue": "ui-test"],
+                "participantId": ["stringValue": participantId],
                 "maxUses": ["integerValue": "1"],
                 "useCount": ["integerValue": "0"]
             ]
@@ -45,6 +47,37 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         let (_, response) = try await URLSession.shared.data(for: request)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "The Firestore emulator did not take the enrollment code.")
         return code
+    }
+
+    /// Moves the enrollment of the participant labelled `participantId` back by `days`, as if they had joined that long ago.
+    private static func backdateEnrollment(of participantId: String, byDays days: Int) async throws {
+        let listURL = try XCTUnwrap(URL(string: "\(firestoreDocuments)/users?pageSize=300"))
+        var listRequest = URLRequest(url: listURL)
+        listRequest.setValue("Bearer owner", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await URLSession.shared.data(for: listRequest)
+        let documents = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])["documents"] as? [[String: Any]] ?? []
+        let document = try XCTUnwrap(documents.first { document in
+            let fields = document["fields"] as? [String: Any]
+            let enrollment = (fields?["enrollment"] as? [String: Any])?["mapValue"] as? [String: Any]
+            let participant = ((enrollment?["fields"] as? [String: Any])?["participantId"] as? [String: Any])?["stringValue"] as? String
+            return participant == participantId
+        }, "The participant's enrollment record is missing.")
+        let name = try XCTUnwrap(document["name"] as? String)
+        let documentPath = try XCTUnwrap(name.components(separatedBy: "/documents/").last)
+
+        let enrolledAt = Date.now.addingTimeInterval(-Double(days) * 86_400)
+        let patchURL = try XCTUnwrap(URL(string: "\(firestoreDocuments)/\(documentPath)?updateMask.fieldPaths=enrollment.enrolledAt"))
+        var patch = URLRequest(url: patchURL)
+        patch.httpMethod = "PATCH"
+        patch.setValue("Bearer owner", forHTTPHeaderField: "Authorization")
+        patch.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        patch.httpBody = try JSONSerialization.data(withJSONObject: [
+            "fields": [
+                "enrollment": ["mapValue": ["fields": ["enrolledAt": ["timestampValue": enrolledAt.formatted(.iso8601)]]]]
+            ]
+        ])
+        let (_, response) = try await URLSession.shared.data(for: patch)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "The Firestore emulator did not move the enrollment.")
     }
 
     override func setUpWithError() throws {
@@ -57,41 +90,25 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
     }
 
     func testEnrollConsentSurveyAndChatAcrossLaunches() async throws {
-        let code = try await Self.createEnrollmentCode()
+        let code = try await Self.createEnrollmentCode(participantId: "ui-test")
+        let app = try enrollFromAFreshStart(with: code)
 
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--resetFirebaseAccount",
-            "--disableHealthRecords"
-        ]
-        app.launch()
-
-        XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 10))
-        app.buttons["Learn More"].tap()
-        XCTAssertTrue(app.buttons["I Agree"].waitForExistence(timeout: 5))
-        app.buttons["I Agree"].tap()
-        completeHealthRecordsStep(in: app)
-
-        // The code decides the mode: this one belongs to a longitudinal study, so its consent comes next.
-        XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
-        let codeField = app.textFields["EnrollmentCodeField"]
-        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
-        try codeField.enter(value: code.lowercased(), options: [.disableKeyboardDismiss])
-        app.buttons["Continue"].tap()
-
-        try signConsent(in: app)
-
-        // The mandatory baseline survey waits as a card until the participant opens it, and keeps chats closed until then.
+        // The mandatory baseline survey waits as a card until the participant opens it, and keeps chats closed until then:
+        // starting one says so, and offers to open the survey.
         let newChat = app.buttons["NewChatButton"]
         let baselineCard = app.buttons["Survey-baseline-0"]
         XCTAssertTrue(baselineCard.waitForExistence(timeout: 20), "The baseline survey's card is missing.")
         XCTAssertFalse(confidentOption(in: app).exists, "The baseline survey opened on its own.")
-        XCTAssertFalse(newChat.isEnabled, "A chat can start before the required baseline survey is answered.")
-        baselineCard.tap()
+        XCTAssertTrue(newChat.waitForExistence(timeout: 10))
+        newChat.tap()
+        let surveyAlert = app.alerts["Answer the Survey First"]
+        XCTAssertTrue(surveyAlert.waitForExistence(timeout: 5), "Starting a chat before the required survey did not say why it can't.")
+        surveyAlert.buttons["Open Survey"].tap()
         try answerBaselineSurvey(in: app)
 
-        XCTAssertTrue(newChat.wait(for: \.isEnabled, toEqual: true, timeout: 20), "Answering the baseline did not open the chats.")
+        XCTAssertTrue(baselineCard.waitForNonExistence(timeout: 20), "Answering the baseline did not clear its card.")
         newChat.tap()
+        XCTAssertFalse(surveyAlert.waitForExistence(timeout: 2), "A chat stays closed after the baseline was answered.")
         try sendMessage(in: app)
         XCTAssertTrue(
             app.staticTexts[expectedResponse].waitForExistence(timeout: 30),
@@ -113,6 +130,54 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         chatRow.tap()
         XCTAssertTrue(app.staticTexts[Self.userMessage].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts[expectedResponse].waitForExistence(timeout: 10))
+    }
+
+    /// The study's end: its wrap-up thanks the participant and keeps a required survey ahead of finalizing; once the
+    /// wrap-up is over, the app signs the participant out and starts over.
+    func testWrapUpThanksAndItsEndStartsOver() async throws {
+        let participantId = "ui-test-\(UUID().uuidString)"
+        let code = try await Self.createEnrollmentCode(participantId: participantId)
+        let app = try enrollFromAFreshStart(with: code)
+        XCTAssertTrue(app.buttons["Survey-baseline-0"].waitForExistence(timeout: 20), "The study's home did not appear.")
+
+        // Day 29 of a 28-day study, within its three wrap-up days.
+        try await Self.backdateEnrollment(of: participantId, byDays: 29)
+        XCTAssertTrue(app.staticTexts["Thank You for Participating"].waitForExistence(timeout: 20), "The wrap-up did not begin.")
+        XCTAssertFalse(app.buttons["NewChatButton"].exists, "A chat can still start after the study ended.")
+        app.buttons["FinalizeParticipationButton"].tap()
+        let surveyAlert = app.alerts["Answer the Survey First"]
+        XCTAssertTrue(surveyAlert.waitForExistence(timeout: 5), "Finalizing skipped the required survey that is still due.")
+        surveyAlert.buttons["Cancel"].tap()
+
+        // Past the wrap-up, nothing is left to do: the app signs the participant out and starts over.
+        try await Self.backdateEnrollment(of: participantId, byDays: 32)
+        XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 30), "The app did not start over once the wrap-up was over.")
+    }
+
+    /// Launches from a clean slate and enrolls with `code`: the onboarding, the code, and the study's consent.
+    private func enrollFromAFreshStart(with code: String) throws -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--resetFirebaseAccount",
+            "--disableHealthRecords"
+        ]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 10))
+        app.buttons["Learn More"].tap()
+        XCTAssertTrue(app.buttons["I Agree"].waitForExistence(timeout: 5))
+        app.buttons["I Agree"].tap()
+        completeHealthRecordsStep(in: app)
+
+        // The code decides the mode: this one belongs to a longitudinal study, so its consent comes next.
+        XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
+        let codeField = app.textFields["EnrollmentCodeField"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+        try codeField.enter(value: code.lowercased(), options: [.disableKeyboardDismiss])
+        app.buttons["Continue"].tap()
+
+        try signConsent(in: app)
+        return app
     }
 
     private func signConsent(in app: XCUIApplication) throws {

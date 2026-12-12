@@ -109,6 +109,16 @@
         }
       }
     },
+    "LONGITUDINAL_ALERT_CANCEL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
     "LONGITUDINAL_ANSWER_SURVEY" : {
       "localizations" : {
         "en" : {
@@ -189,6 +199,46 @@
         }
       }
     },
+    "LONGITUDINAL_FINALIZE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalize Participation"
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_FINALIZE_ALERT_CONFIRM" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalize"
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_FINALIZE_ALERT_MESSAGE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plainly signs you out of the study and starts over. Your chats will no longer be available on this device; everything you contributed stays with the study team."
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_FINALIZE_ALERT_TITLE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalize Your Participation?"
+          }
+        }
+      }
+    },
     "LONGITUDINAL_LOAD_FAILED" : {
       "localizations" : {
         "en" : {
@@ -229,32 +279,42 @@
         }
       }
     },
-    "LONGITUDINAL_STUDY_COMPLETED" : {
+    "LONGITUDINAL_SURVEY_ALERT_CHAT %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Study Completed"
+            "value" : "Please answer “%@” before you start a chat."
           }
         }
       }
     },
-    "LONGITUDINAL_STUDY_COMPLETED_DESCRIPTION" : {
+    "LONGITUDINAL_SURVEY_ALERT_FINALIZE %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thank you for taking part. You can still read your chats."
+            "value" : "Please answer “%@” before you finalize your participation."
           }
         }
       }
     },
-    "LONGITUDINAL_SURVEY_CARD_BLOCKING" : {
+    "LONGITUDINAL_SURVEY_ALERT_OPEN" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answer it to start or continue a chat."
+            "value" : "Open Survey"
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_SURVEY_ALERT_TITLE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer the Survey First"
           }
         }
       }
@@ -315,6 +375,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chat"
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_WRAP_UP_DESCRIPTION %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The study has ended. You can still read your chats here through %@, or finalize your participation to sign out of the study now."
+          }
+        }
+      }
+    },
+    "LONGITUDINAL_WRAP_UP_TITLE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank You for Participating"
           }
         }
       }

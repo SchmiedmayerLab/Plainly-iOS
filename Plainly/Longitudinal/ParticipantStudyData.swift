@@ -160,21 +160,30 @@ final class ParticipantStudyData {
         timeline.isActive(at: now)
     }
 
+    /// Where the study stands: running, wrapping up after its end, or over.
+    var phase: EnrollmentTimeline.Phase {
+        timeline.phase(at: now)
+    }
+
     /// Whether the participant can start or continue a chat right now.
     var canChat: Bool {
         isLoaded && isActive && blockingSurvey == nil
     }
 
-    /// The next moment the schedule changes on its own: a survey becoming due, or the study ending.
+    /// The next moment the schedule changes on its own: a survey becoming due, the study ending, or its wrap-up.
     var nextScheduleChange: Date? {
         let surveyDate = timeline.nextDueDate(of: study.longitudinal?.surveys ?? [], after: now)
-        let endDate = timeline.endDate.flatMap { $0 > now ? $0 : nil }
-        return [surveyDate, endDate].compactMap(\.self).min()
+        let endDates = [timeline.endDate, timeline.wrapUpEndDate].compactMap { $0.flatMap { $0 > now ? $0 : nil } }
+        return ([surveyDate].compactMap(\.self) + endDates).min()
     }
 
     init(userId: String, study: Study, enrollment: Enrollment) {
         self.study = study
-        self.timeline = EnrollmentTimeline(enrolledAt: enrollment.enrolledAt, durationInDays: study.longitudinal?.durationInDays)
+        self.timeline = EnrollmentTimeline(
+            enrolledAt: enrollment.enrolledAt,
+            durationInDays: study.longitudinal?.durationInDays,
+            wrapUpInDays: study.longitudinal?.wrapUpInDays ?? 0
+        )
         self.userDocument = Firestore.firestore().collection("users").document(userId)
     }
 

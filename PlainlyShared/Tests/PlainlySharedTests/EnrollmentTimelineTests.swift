@@ -113,4 +113,32 @@ struct EnrollmentTimelineTests {
         #expect(timeline.nextDueDate(of: surveys, after: Self.date(2026, 12, 11)) == Self.date(2026, 12, 14, hour: 0))
         #expect(timeline.nextDueDate(of: surveys, after: Self.date(2027, 1, 4)) == nil)
     }
+
+    /// The study runs on days 0 to 27; the three wrap-up days after it end at the start of day 31.
+    @Test
+    func theWrapUpFollowsTheStudy() {
+        let timeline = EnrollmentTimeline(enrolledAt: Self.enrolledAt, durationInDays: 28, wrapUpInDays: 3, calendar: Self.calendar)
+
+        #expect(timeline.phase(at: Self.date(2027, 1, 3, hour: 23)) == .running)
+        #expect(timeline.phase(at: Self.date(2027, 1, 4, hour: 0)) == .wrappingUp)
+        #expect(timeline.phase(at: Self.date(2027, 1, 6, hour: 23)) == .wrappingUp)
+        #expect(timeline.phase(at: Self.date(2027, 1, 7, hour: 0)) == .over)
+        #expect(timeline.wrapUpEndDate == Self.date(2027, 1, 7, hour: 0))
+        #expect(!timeline.isActive(at: Self.date(2027, 1, 4, hour: 0)))
+    }
+
+    @Test
+    func withoutAWrapUpTheStudyIsOverWhenItEnds() {
+        #expect(timeline.phase(at: Self.date(2027, 1, 3, hour: 23)) == .running)
+        #expect(timeline.phase(at: Self.date(2027, 1, 4, hour: 0)) == .over)
+        #expect(timeline.wrapUpEndDate == timeline.endDate)
+    }
+
+    @Test
+    func aStudyWithoutAnEndKeepsRunning() {
+        let timeline = EnrollmentTimeline(enrolledAt: Self.enrolledAt, durationInDays: nil, wrapUpInDays: 3, calendar: Self.calendar)
+
+        #expect(timeline.phase(at: Self.date(2030, 1, 1)) == .running)
+        #expect(timeline.wrapUpEndDate == nil)
+    }
 }
