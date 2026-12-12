@@ -143,9 +143,8 @@ final class ParticipantStudyData {
     private(set) var isLoaded = false
     /// The moment what is due is worked out for, moved on by ``refresh()``.
     private(set) var now = Date.now
-    /// Whether the participation is being finalized, which takes no more chat messages or survey answers: finalizing
-    /// waits for the ones on their way to the server, and nothing would send a later one once the account is gone.
-    private(set) var isFinalizing = false
+    /// How many attempts to finalize the participation are underway, manual and automatic ones alike.
+    private var finalizingAttempts = 0
 
     @ObservationIgnored private let userDocument: DocumentReference
     /// Removed when this goes away, so a study the participant left stops following Firestore.
@@ -188,6 +187,12 @@ final class ParticipantStudyData {
         return ([surveyDate].compactMap(\.self) + endDates).min()
     }
 
+    /// Whether the participation is being finalized, which takes no more chat messages or survey answers: finalizing
+    /// waits for the ones on their way to the server, and nothing would send a later one once the account is gone.
+    var isFinalizing: Bool {
+        finalizingAttempts > 0
+    }
+
     init(userId: String, study: Study, enrollment: Enrollment) {
         self.study = study
         self.timeline = EnrollmentTimeline(
@@ -205,9 +210,14 @@ final class ParticipantStudyData {
         now = .now
     }
 
-    /// Takes no more messages or answers from now on, or again once finalizing failed.
-    func setFinalizing(_ isFinalizing: Bool) {
-        self.isFinalizing = isFinalizing
+    /// Takes no more messages or answers until every attempt that began finalizing has ended.
+    func beginFinalizing() {
+        finalizingAttempts += 1
+    }
+
+    /// Ends an attempt that ``beginFinalizing()`` began; answers are taken again once none is left.
+    func endFinalizing() {
+        finalizingAttempts = max(0, finalizingAttempts - 1)
     }
 
     // MARK: Listening

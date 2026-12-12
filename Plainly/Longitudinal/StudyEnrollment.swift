@@ -120,6 +120,7 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
     }
 
     @ObservationIgnored private var listener: (any ListenerRegistration)?
+    @ObservationIgnored private var finalization: Task<Void, any Error>?
 
     func configure() {
         Task {
@@ -135,9 +136,30 @@ final class StudyEnrollment: Module, EnvironmentAccessible, Sendable {
     /// confirmed every chat message and survey answer: Firestore keeps writes made offline per account, and nothing
     /// would send them once the participant is signed out.
     ///
+    /// Only one finalization runs at a time: a second request, such as the wrap-up ending while the participant
+    /// finalizes, shares the one underway, and one after the enrollment is gone does nothing.
+    ///
     /// - parameter leave: Forgets what else belongs to the study, right before the enrollment goes.
     /// - Throws: ``FinalizationError/unsentAnswers`` if the server did not confirm the participant's answers in time.
-    func finalizeParticipation(leaving leave: () -> Void) async throws {
+    func finalizeParticipation(leaving leave: @escaping @MainActor () -> Void) async throws {
+        if let finalization {
+            try await finalization.value
+            return
+        }
+        guard enrollment != nil else {
+            return
+        }
+        let finalization = Task {
+            try await performFinalization(leaving: leave)
+        }
+        self.finalization = finalization
+        defer {
+            self.finalization = nil
+        }
+        try await finalization.value
+    }
+
+    private func performFinalization(leaving leave: @MainActor () -> Void) async throws {
         try await waitForPendingWrites(atMost: .seconds(10))
         leave()
         // Marked first: a launch cut short from here on still signs the account out.
