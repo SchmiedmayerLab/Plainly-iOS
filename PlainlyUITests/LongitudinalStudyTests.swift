@@ -61,7 +61,8 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
 
         let app = XCUIApplication()
         app.launchArguments = [
-            "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--disableHealthRecords"
+            "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--resetFirebaseAccount",
+            "--disableHealthRecords"
         ]
         app.launch()
 
@@ -104,7 +105,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         // The same anonymous account comes back, and with it the enrollment and the chat the server holds.
         app.terminate()
         app.launchArguments = [
-            "--skipOnboarding", "--mode", "study", "--useFirebaseEmulator", "--keepFirebaseAccount", "--disableHealthRecords"
+            "--skipOnboarding", "--mode", "study", "--useFirebaseEmulator", "--disableHealthRecords"
         ]
         app.launch()
         XCTAssertTrue(chatRow.waitForExistence(timeout: 20), "The chat did not survive the relaunch.")

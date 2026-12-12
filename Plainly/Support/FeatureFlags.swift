@@ -67,12 +67,11 @@ enum FeatureFlags {
     static let useFirebaseMockUploadError =
         useFirebaseEmulator && CommandLine.arguments.contains("--useFirebaseMockUploadError")
 
-    /// Keeps the anonymous account across emulator launches, which otherwise start from a fresh one.
+    /// Signs out of the anonymous account at launch, so a UI test starts from a fresh one.
     ///
-    /// The emulator forgets its accounts when it stops, while the simulator keeps the session; a longitudinal test that
-    /// relaunches the app against the same emulator has to keep the participant it enrolled.
-    static let keepFirebaseAccount =
-        useFirebaseEmulator && CommandLine.arguments.contains("--keepFirebaseAccount")
+    /// Gated on the emulator because a real participant's device never creates a second account.
+    static let resetFirebaseAccount =
+        useFirebaseEmulator && CommandLine.arguments.contains("--resetFirebaseAccount")
 
     /// Delays the anonymous sign-in so tests can prove uploads wait for it rather than racing it.
     static let useSlowFirebaseAuth =

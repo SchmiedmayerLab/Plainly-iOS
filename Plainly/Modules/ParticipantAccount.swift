@@ -136,8 +136,7 @@ final class ParticipantAccount: Module, EnvironmentAccessible, Sendable {
 
     private func establishAccount() async {
         await waitForProtectedData()
-        // Emulator runs start from a fresh account, since the emulator forgets the one the simulator keeps.
-        if FeatureFlags.useFirebaseEmulator && !FeatureFlags.keepFirebaseAccount {
+        if FeatureFlags.resetFirebaseAccount {
             try? await accountService.logout()
             anchor.clear()
         }

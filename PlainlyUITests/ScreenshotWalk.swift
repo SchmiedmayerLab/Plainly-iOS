@@ -152,7 +152,9 @@ enum ScreenshotWalk {
         let app = XCUIApplication()
         setupSnapshot(app)
         app.launchArguments += arguments + ["--disableHealthRecords"]
-        if !arguments.contains("--useFirebaseEmulator") {
+        if arguments.contains("--useFirebaseEmulator") {
+            app.launchArguments.append("--resetFirebaseAccount")
+        } else {
             app.launchArguments.append("--disableFirebase")
         }
         app.launch()
