@@ -63,9 +63,6 @@ struct ChatSafetySupportView: View {
                     Text(message)
                     contacts
                         .padding(.vertical, 8)
-                    Text("SAFETY_NOT_MONITORED")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)

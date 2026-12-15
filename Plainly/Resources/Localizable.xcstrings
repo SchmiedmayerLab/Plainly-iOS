@@ -1098,17 +1098,6 @@
         }
       }
     },
-    "SAFETY_NOT_MONITORED" : {
-      "comment" : "Shown under the contacts on the page that offers help, so the participant does not wait for someone to react. PLACEHOLDER: needs clinical and IRB review.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nobody from the study reads your messages as they arrive."
-          }
-        }
-      }
-    },
     "SAFETY_TEXT %@" : {
       "comment" : "A button that writes a text message to the number named here.",
       "localizations" : {
