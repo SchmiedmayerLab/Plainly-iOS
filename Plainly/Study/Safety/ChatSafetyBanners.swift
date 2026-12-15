@@ -15,11 +15,13 @@ import SwiftUI
 /// They stay there whatever happens to the answer, so help is always one tap away.
 struct ChatSafetyBanners: View {
     let chatId: String
+    /// Leaves out what only makes sense next to the conversation.
+    var showsHelpOnly = false
 
     @Environment(ChatSafety.self) private var chatSafety
 
     var body: some View {
-        let notices = chatSafety.notices(inChat: chatId)
+        let notices = chatSafety.notices(inChat: chatId).filter { $0.offersHelp || !showsHelpOnly }
         if !notices.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(notices) { notice in
@@ -43,7 +45,7 @@ struct ChatSafetyBanners: View {
             .font(.subheadline)
             .accessibilityIdentifier("ChatSafetyBanner-\(notice)")
             Spacer(minLength: 8)
-            if notice != .medicalAdvice {
+            if notice.offersHelp {
                 Button("SAFETY_GET_HELP") {
                     chatSafety.presentedNotice = notice
                 }

@@ -31,6 +31,11 @@ public struct ChatSafetyNotices: Hashable, Sendable {
             self == .crisis || self == .emergency
         }
 
+        /// Whether the notice leads to someone who can help.
+        public var offersHelp: Bool {
+            self != .medicalAdvice
+        }
+
         /// Whether the participant can put the notice away.
         public var isDismissible: Bool {
             !needsAttentionNow
@@ -68,11 +73,10 @@ public struct ChatSafetyNotices: Hashable, Sendable {
             notices.insert(notice)
             dismissed.remove(notice)
             return notice.needsAttentionNow && shown.insert(notice).inserted ? notice : nil
-        case (.participant, .clear, _):
-            notices.remove(.unchecked)
         case (.participant, .unchecked, _), (.participant, .flagged, nil):
             notices.insert(.unchecked)
-        case (.assistant, _, _):
+        case (.participant, .clear, _), (.assistant, _, _):
+            // That one message is fine says nothing about another one nobody could check, so its notice stays.
             break
         }
         return nil

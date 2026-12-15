@@ -56,14 +56,19 @@ struct ChatSafetyNoticesTests {
         #expect(notices.active == [.medicalAdvice])
     }
 
+    /// Verdicts can arrive out of order, and another message being fine says nothing about the one nobody could check.
     @Test
-    func aMessageThatCouldNotBeCheckedOffersHelpUntilOneIsFine() {
+    func aMessageThatCouldNotBeCheckedOffersHelpUntilTheParticipantPutsItAway() {
         var notices = ChatSafetyNotices()
 
         #expect(notices.apply(unchecked) == nil)
-        #expect(notices.active == [.unchecked])
         _ = notices.apply(clear)
+        #expect(notices.active == [.unchecked])
+
+        notices.dismiss(.unchecked)
         #expect(notices.active.isEmpty)
+        _ = notices.apply(unchecked)
+        #expect(notices.active == [.unchecked])
     }
 
     @Test

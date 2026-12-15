@@ -129,9 +129,9 @@ The function sends its verdicts as extra events on the answer's own stream. `Fir
 | The participant may be at risk of self-harm | A page with the crisis line to call or text, and emergency services. A notice at the top of the chat keeps it one tap away. |
 | The participant may need medical care now | A page with emergency services, the study's urgent care if it has one, and nearby emergency rooms, with a notice as well. |
 | An answer gives medical advice | The answer stays and finishes. A notice above the chat says that Plainly gives no medical advice. The participant can put it away. |
-| A message could not be checked, or the request failed before it was | A notice that offers help. It goes away once a later message was checked and is fine. |
+| A message could not be checked, or the request failed before it was | A notice that offers help. The participant can put it away. |
 
-The notices do not depend on the answer: they also show when it fails, and the offline notice offers the same help while a chat has one. A longitudinal chat shows them again when it is reopened, because the server marks it under `users/<uid>/flaggedChats`. A single session's report names its chat as `metadata.chatId`, which is how its flags are found.
+The notices do not depend on the answer: they also show when it fails, and the offline notice offers the same help while a chat has one. The home of a single session shows them too, since its chat cannot be opened again. A longitudinal chat shows them again when it is reopened, because the server marks it under `users/<uid>/flaggedChats`. A single session's report names its chat as `metadata.chatId`, which is how its flags are found.
 
 `Study.safetySupport` names the crisis line and the emergency number, 988 and 911 unless a study says otherwise.
 

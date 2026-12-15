@@ -375,7 +375,8 @@ extension LongitudinalHomeView {
         defer {
             data?.endFinalizing()
         }
-        try await studyEnrollment.finalizeParticipation { [interpretationModule] in
+        try await studyEnrollment.finalizeParticipation { [interpretationModule, chatSafety] in
+            chatSafety.reset()
             // Otherwise the study's chat would stay selected and show as a single session once the onboarding is done.
             interpretationModule.currentStudy = nil
         }

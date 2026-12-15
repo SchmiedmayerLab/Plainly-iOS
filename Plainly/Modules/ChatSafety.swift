@@ -25,8 +25,10 @@ final class ChatSafety: Module, EnvironmentAccessible, Sendable {
     var presentedNotice: ChatSafetyNotices.Notice?
 
     /// Whether the participant may need help and has to be able to get it, whatever else the app shows.
+    ///
+    /// Any chat counts, since a verdict can arrive once the participant has moved on to another one.
     var offersHelp: Bool {
-        chatId.map(notices)?.contains { $0 != .medicalAdvice } ?? false
+        noticesByChat.values.contains { $0.active.contains(where: \.offersHelp) }
     }
 
     /// Makes `chatId` the chat that new messages belong to.
@@ -51,6 +53,13 @@ final class ChatSafety: Module, EnvironmentAccessible, Sendable {
             return
         }
         noticesByChat[chatId, default: .init()].restore(categories)
+    }
+
+    /// Forgets every chat, because their participant left the study and someone else may join one next.
+    func reset() {
+        chatId = nil
+        noticesByChat = [:]
+        presentedNotice = nil
     }
 
     func dismiss(_ notice: ChatSafetyNotices.Notice, inChat chatId: String) {
