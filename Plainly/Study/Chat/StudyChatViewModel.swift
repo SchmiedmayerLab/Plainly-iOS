@@ -109,7 +109,10 @@ final class StudyChatViewModel: Sendable {
     private let pendingReports: PendingReportStore?
     
     private let interpretationModule: FHIRInterpretationModule
-    
+
+    /// Identifies the session's chat in its report and in what the server's safety check flags.
+    let chatId = UUID().uuidString
+
     private var interpreter: FHIRMultipleResourceInterpreter {
         interpretationModule.multipleResourceInterpreter
     }
@@ -749,6 +752,7 @@ extension StudyChatViewModel {
                 initialQuestionnaireResponse: initialQuestionnaireResponse,
                 startTime: studyStartTime,
                 interactionMode: interactionMode,
+                chatId: chatId,
                 timeline: generateTimeline()
             )
         } catch {

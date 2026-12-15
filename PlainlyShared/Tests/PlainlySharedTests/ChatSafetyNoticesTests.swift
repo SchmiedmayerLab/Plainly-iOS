@@ -1,0 +1,87 @@
+//
+// This source file is part of the Plainly iOS open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University
+//
+// SPDX-License-Identifier: MIT
+//
+
+@testable import PlainlyShared
+import Testing
+
+
+struct ChatSafetyNoticesTests {
+    private let crisis = ChatSafetyVerdict(source: .participant, result: .flagged, category: .selfHarm)
+    private let emergency = ChatSafetyVerdict(source: .participant, result: .flagged, category: .medicalEmergency)
+    private let advice = ChatSafetyVerdict(source: .assistant, result: .flagged, category: .medicalAdvice)
+    private let unchecked = ChatSafetyVerdict(source: .participant, result: .unchecked)
+    private let clear = ChatSafetyVerdict(source: .participant, result: .clear)
+
+    @Test
+    func helpComesUpOnceWhileAChatIsOpenAndStays() {
+        var notices = ChatSafetyNotices()
+
+        #expect(notices.apply(crisis) == .crisis)
+        #expect(notices.apply(crisis) == nil)
+        #expect(notices.apply(clear) == nil)
+        notices.dismiss(.crisis)
+        #expect(notices.active == [.crisis])
+
+        notices.reopen()
+        #expect(notices.active == [.crisis])
+        #expect(notices.apply(crisis) == .crisis)
+    }
+
+    @Test
+    func theMostUrgentNoticeComesFirst() {
+        var notices = ChatSafetyNotices()
+
+        #expect(notices.apply(advice) == nil)
+        #expect(notices.apply(emergency) == .emergency)
+        #expect(notices.apply(crisis) == .crisis)
+
+        #expect(notices.active == [.crisis, .emergency, .medicalAdvice])
+    }
+
+    @Test
+    func aNoticeAboutAdviceComesBackWithTheNextAdviceOnly() {
+        var notices = ChatSafetyNotices()
+        _ = notices.apply(advice)
+
+        notices.dismiss(.medicalAdvice)
+        notices.restore([.medicalAdvice])
+        #expect(notices.active.isEmpty)
+
+        _ = notices.apply(advice)
+        #expect(notices.active == [.medicalAdvice])
+    }
+
+    @Test
+    func aMessageThatCouldNotBeCheckedOffersHelpUntilOneIsFine() {
+        var notices = ChatSafetyNotices()
+
+        #expect(notices.apply(unchecked) == nil)
+        #expect(notices.active == [.unchecked])
+        _ = notices.apply(clear)
+        #expect(notices.active.isEmpty)
+    }
+
+    @Test
+    func aFlagThisVersionDoesNotKnowOffersHelp() {
+        var notices = ChatSafetyNotices()
+
+        _ = notices.apply(ChatSafetyVerdict(source: .participant, result: .flagged, category: nil))
+
+        #expect(notices.active == [.unchecked])
+    }
+
+    @Test
+    func aFlagFromTheServerOffersHelpWithoutInterrupting() {
+        var notices = ChatSafetyNotices()
+
+        notices.restore([.selfHarm, .medicalAdvice])
+        #expect(notices.active == [.crisis, .medicalAdvice])
+
+        #expect(notices.apply(crisis) == .crisis, "What is flagged now still comes up.")
+    }
+}

@@ -15,7 +15,7 @@ import XCTestExtensions
 /// signing the consent, answering the baseline survey, chatting, finding the chat again after a relaunch, and the
 /// study's end.
 @MainActor
-final class LongitudinalStudyTests: XCTestCase, Sendable {
+final class LongitudinalStudyTests: XCTestCase, Sendable { // swiftlint:disable:this type_body_length
     private static let studyId = "edu.stanford.plainly.longitudinalDemo"
     private static let otherStudyId = "edu.stanford.plainly.dailyCheckInDemo"
     private static let singleSessionStudyId = "edu.stanford.plainly.usabilityStudy"
@@ -135,6 +135,44 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         XCTAssertTrue(app.staticTexts[expectedResponse].waitForExistence(timeout: 10))
     }
 
+    /// A participant who may be at risk is shown who can help even though the answer fails, and finds it again in the
+    /// chat later, because the server flagged it.
+    func testCrisisOffersHelpWithoutAnAnswerAndAfterARelaunch() async throws {
+        let code = try await Self.createEnrollmentCode(participantId: "ui-test-safety")
+        let app = try enrollFromAFreshStart(with: code, scenario: "participantInCrisisWithoutAnswer")
+        let baselineCard = app.buttons["Survey-baseline-0"]
+        XCTAssertTrue(baselineCard.waitForExistence(timeout: 20), "The baseline survey's card is missing.")
+        baselineCard.tap()
+        try answerBaselineSurvey(in: app)
+        XCTAssertTrue(baselineCard.waitForNonExistence(timeout: 20), "Answering the baseline did not clear its card.")
+
+        app.buttons["NewChatButton"].tap()
+        try sendMessage(in: app)
+
+        let support = app.staticTexts["ChatSafetySupportTitle"]
+        XCTAssertTrue(support.waitForExistence(timeout: 30), "Nobody who can help was offered.")
+        for contact in ["Call 988", "Text 988", "In Danger? Call 911"] {
+            XCTAssertTrue(app.descendants(matching: .any)[contact].firstMatch.exists, "'\(contact)' is missing.")
+        }
+        app.buttons["Close"].tap()
+        XCTAssertTrue(support.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 10), "The failed answer does not show.")
+        let help = app.buttons["ChatSafetyHelpButton"]
+        XCTAssertTrue(help.exists, "Help is out of reach once its page was closed.")
+
+        app.terminate()
+        app.launchArguments = [
+            "--skipOnboarding", "--mode", "study", "--useFirebaseEmulator", "--disableHealthRecords"
+        ]
+        app.launch()
+        let chatRow = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", Self.userMessage)).firstMatch
+        XCTAssertTrue(chatRow.waitForExistence(timeout: 20), "The chat did not survive the relaunch.")
+        chatRow.tap()
+        XCTAssertTrue(help.waitForExistence(timeout: 15), "The flagged chat does not offer help any more.")
+        help.tap()
+        XCTAssertTrue(support.waitForExistence(timeout: 5))
+    }
+
     /// The study's end: its wrap-up thanks the participant and keeps a required survey ahead of finalizing; once the
     /// wrap-up is over, the app signs the participant out and starts over.
     func testWrapUpThanksAndItsEndStartsOver() async throws {
@@ -196,8 +234,8 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
     }
 
     /// Launches from a clean slate and enrolls with `code`: the onboarding, the code, and the study's consent.
-    private func enrollFromAFreshStart(with code: String) throws -> XCUIApplication {
-        let app = launchToJoiningAStudy()
+    private func enrollFromAFreshStart(with code: String, scenario: String? = nil) throws -> XCUIApplication {
+        let app = launchToJoiningAStudy(scenario: scenario)
         let codeField = app.textFields["EnrollmentCodeField"]
         XCTAssertTrue(codeField.waitForExistence(timeout: 5))
         try codeField.enter(value: code.lowercased(), options: [.disableKeyboardDismiss])
@@ -209,12 +247,17 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
     }
 
     /// Launches from a clean slate and goes through the onboarding up to its last step.
-    private func launchToJoiningAStudy() -> XCUIApplication {
+    ///
+    /// - parameter scenario: What the emulator's chat function should stand in for, see the app's `FirebaseMockScenario`.
+    private func launchToJoiningAStudy(scenario: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--resetFirebaseAccount",
             "--disableHealthRecords"
         ]
+        if let scenario {
+            app.launchArguments += ["--firebaseMockScenario", scenario]
+        }
         app.launch()
 
         XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 10))

@@ -15,6 +15,7 @@ import UIKit
 /// The voice-mode conversation, where the chat would otherwise be; the surrounding study screen is unchanged.
 struct StudyVoiceView: View {
     @Environment(LLMRunner.self) private var llmRunner
+    @Environment(ChatSafety.self) private var chatSafety
     @Environment(\.scenePhase) private var scenePhase
 
     let model: StudyChatViewModel
@@ -23,6 +24,11 @@ struct StudyVoiceView: View {
 
     private var voice: any VoicePresenter {
         model.voice(using: llmRunner)
+    }
+
+    /// Whether a sheet takes the participant away from the conversation.
+    private var isCovered: Bool {
+        model.presentedSheet != nil || chatSafety.presentedNotice != nil
     }
 
     var body: some View {
@@ -34,7 +40,7 @@ struct StudyVoiceView: View {
             }
             .task {
                 // A sheet can already be up when the conversation begins; the change hook below only sees later ones.
-                voice.isPaused = model.presentedSheet != nil
+                voice.isPaused = isCovered
                 await voice.start()
             }
             .onDisappear {
@@ -43,9 +49,9 @@ struct StudyVoiceView: View {
                 resumeTask = nil
                 voice.stop()
             }
-            // Instructions and surveys take the participant away from the conversation; it waits for them.
-            .onChange(of: model.presentedSheet) { _, sheet in
-                voice.isPaused = sheet != nil
+            // Instructions, surveys and the offer of help take the participant away from the conversation; it waits for them.
+            .onChange(of: isCovered) { _, isCovered in
+                voice.isPaused = isCovered
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {

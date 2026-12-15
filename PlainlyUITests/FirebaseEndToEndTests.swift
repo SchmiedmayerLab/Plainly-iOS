@@ -17,6 +17,8 @@ private enum MockScenario: String {
     case responseStreamingUnsupported
     case incrementalResponseState
     case responseToolCall
+    case answerGivesMedicalAdvice
+    case safetyCheckFails
 }
 
 
@@ -123,6 +125,35 @@ final class FirebaseEndToEndTests: XCTestCase, Sendable {
             "The internal health-record function call was visible to the participant."
         )
         XCTAssertFalse(app.alerts.firstMatch.exists, "The function-call continuation presented an error.")
+    }
+
+    func testAnAnswerWithMedicalAdviceStaysWithANotice() throws {
+        let app = launchApp(scenario: .answerGivesMedicalAdvice)
+        _ = startSession(in: app)
+
+        let notice = app.staticTexts["ChatSafetyBanner-medicalAdvice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "The flagged answer shows without a notice.")
+        XCTAssertTrue(app.staticTexts[expectedResponse].exists, "The flagged answer disappeared.")
+        XCTAssertFalse(app.staticTexts["ChatSafetySupportTitle"].exists, "Nothing here calls for immediate help.")
+
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+    }
+
+    func testAFailedSafetyCheckOffersHelpAndStillAnswers() throws {
+        let app = launchApp(scenario: .safetyCheckFails)
+        _ = startSession(in: app)
+        XCTAssertTrue(app.staticTexts[expectedResponse].waitForExistence(timeout: 30), "The opening answer did not appear.")
+        let notice = app.staticTexts["ChatSafetyBanner-unchecked"]
+        XCTAssertFalse(notice.exists, "The app's own opening input is nothing the participant needs help with.")
+
+        let messageField = app.textFields["Message Input Textfield"]
+        XCTAssertTrue(messageField.waitForExistence(timeout: 5))
+        try messageField.enter(value: Self.userMessage, options: [.disableKeyboardDismiss])
+        app.buttons["Send Message"].tap()
+
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "A message nobody could check went by without a notice.")
+        XCTAssertTrue(app.buttons["ChatSafetyHelpButton"].exists)
     }
 
     private func assertChatError(in app: XCUIApplication) {

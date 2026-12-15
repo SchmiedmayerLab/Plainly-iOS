@@ -118,6 +118,26 @@ Participants join with an enrollment code at the onboarding's last step, after t
 
 There is no login. The first launch creates an anonymous Firebase account, and Plainly remembers its id in the keychain so that it never creates another one: a participant whose account went missing is asked to contact the study team, showing the id of the account they had. Chats and survey answers are stored in Firestore under `users/<uid>/chats` and `users/<uid>/surveyResponses`; the app lists the chats most recently active first and restores a chat from the server when it is opened. Messages hold what the participant wrote and the answers they read; the health records the model looked up stay on the device.
 
+### Chat Safety
+
+Plainly-Firebase's `chat` function has a second model check what participants write and what the assistant answers, in single-session, longitudinal and voice chats alike. Its README describes the categories and where the study team finds the flags. The check runs next to the answer and never delays, changes or stops it.
+
+The function sends its verdicts as extra events on the answer's own stream. `FirebaseChatInterceptor` takes them out before the OpenAI client sees the stream and hands them to `ChatSafety`, which keeps them per chat. They are separate from the conversation, so an answer that streams causes no extra view updates.
+
+| Found | What the participant sees |
+| --- | --- |
+| The participant may be at risk of self-harm | A page with the crisis line to call or text, and emergency services. A notice at the top of the chat keeps it one tap away. |
+| The participant may need medical care now | A page with emergency services, the study's urgent care if it has one, and nearby emergency rooms, with a notice as well. |
+| An answer gives medical advice | The answer stays and finishes. A notice above the chat says that Plainly gives no medical advice. The participant can put it away. |
+| A message could not be checked, or the request failed before it was | A notice that offers help. It goes away once a later message was checked and is fine. |
+
+The notices do not depend on the answer: they also show when it fails, and the offline notice offers the same help while a chat has one. A longitudinal chat shows them again when it is reopened, because the server marks it under `users/<uid>/flaggedChats`. A single session's report names its chat as `metadata.chatId`, which is how its flags are found.
+
+`Study.safetySupport` names the crisis line and the emergency number, 988 and 911 unless a study says otherwise.
+
+> [!WARNING]
+> The texts participants see in these cases (`SAFETY_…` in the string catalog) are placeholders. Clinicians and the IRB have to review them, the contacts, and what gets flagged before participants rely on them.
+
 ### Screening
 
 A study's initial questionnaire can decide on its own whether the study goes on. It computes one of three codes from Plainly's `screening-outcome` code system, `eligible`, `ineligible` or `needs-attention`, into a hidden item tagged with the `screening-outcome` item code, using an SDC `calculatedExpression`; each rule is computed once into a hidden boolean item the same way, and the pages that follow are gated on those with plain `enableWhen`, so the questionnaire ends on the page that tells the participant what to do and a render never evaluates an expression.

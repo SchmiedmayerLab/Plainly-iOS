@@ -77,6 +77,8 @@ extension StudyReport {
         private let llmConfig: LLMConfig
         private let app: App
         private let interactionMode: Study.InteractionMode
+        /// The id the server's safety check names the chat by; `nil` for a session that never opened one.
+        private let chatId: String?
         
         public init(
             studyID: String,
@@ -85,7 +87,8 @@ extension StudyReport {
             userInfo: [String: String],
             llmConfig: LLMConfig,
             app: App,
-            interactionMode: Study.InteractionMode
+            interactionMode: Study.InteractionMode,
+            chatId: String? = nil
         ) {
             self.studyID = studyID
             self.startTime = startTime
@@ -94,6 +97,7 @@ extension StudyReport {
             self.llmConfig = llmConfig
             self.app = app
             self.interactionMode = interactionMode
+            self.chatId = chatId
         }
     }
 

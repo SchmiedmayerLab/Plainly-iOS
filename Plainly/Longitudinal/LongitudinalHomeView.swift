@@ -105,6 +105,7 @@ struct LongitudinalHomeView: View {
     @Environment(ParticipantAccount.self) private var participantAccount
     @Environment(StudyEnrollment.self) private var studyEnrollment
     @Environment(FHIRInterpretationModule.self) private var interpretationModule
+    @Environment(ChatSafety.self) private var chatSafety
     @Environment(PlainlyStandard.self) private var standard
     @Environment(\.scenePhase) private var scenePhase
 
@@ -150,6 +151,8 @@ struct LongitudinalHomeView: View {
                 ScheduledSurveySheet(occurrence: occurrence, data: data)
             }
         }
+        // On the home rather than the chat, since the verdict may arrive just after the participant left the chat.
+        .offersChatSafetySupport(for: study)
         .alert(
             "LONGITUDINAL_SURVEY_ALERT_TITLE",
             isPresented: Binding(get: { surveyRequest != nil }, set: { if !$0 { surveyRequest = nil } }),
@@ -325,7 +328,12 @@ struct LongitudinalHomeView: View {
             id
         }
         LongitudinalChatView(
-            model: LongitudinalChatModel(chatId: chatId, data: data, interpretationModule: interpretationModule),
+            model: LongitudinalChatModel(
+                chatId: chatId,
+                data: data,
+                interpretationModule: interpretationModule,
+                chatSafety: chatSafety
+            ),
             presentedSurvey: $presentedSurvey
         )
         .id(route)

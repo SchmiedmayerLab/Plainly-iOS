@@ -35,7 +35,10 @@ struct LongitudinalChatView: View {
             .navigationTitle(model.title ?? String(localized: "LONGITUDINAL_NEW_CHAT"))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
-                lockBanner
+                VStack(spacing: 0) {
+                    ChatSafetyBanners(chatId: model.chatId)
+                    lockBanner
+                }
             }
             .task(id: loadAttempt) {
                 await model.load()
@@ -51,6 +54,9 @@ struct LongitudinalChatView: View {
             .onChange(of: model.conversationGeneration) { _, _ in
                 model.restore()
                 scheduleResponse()
+            }
+            .onChange(of: model.flaggedCategories, initial: true) {
+                model.restoreSafetyNotices()
             }
             .onChange(of: model.isProcessing) { _, _ in
                 model.storeNewMessages()

@@ -69,6 +69,8 @@ public struct Study: Identifiable, Hashable, Sendable {
     public let previews: Previews
     /// Where screening sends a participant whose symptoms need attention; emergency services when `nil`.
     public let urgentCare: UrgentCare?
+    /// Whom the chat sends a participant to when the safety check flags it.
+    public let safetySupport: SafetySupport
     /// How the study runs over weeks, for a study participants stay enrolled in; `nil` for a single session.
     ///
     /// A longitudinal study has no guided tasks: participants start chats whenever they like, and answer the
@@ -112,6 +114,7 @@ public struct Study: Identifiable, Hashable, Sendable {
         voicePrompts: VoicePrompts = .default,
         previews: Previews = .init(),
         urgentCare: UrgentCare? = nil,
+        safetySupport: SafetySupport = .unitedStates,
         reportFormat: StudyReportFormat = .questionnaireResponse
     ) {
         self.id = id
@@ -131,6 +134,7 @@ public struct Study: Identifiable, Hashable, Sendable {
         self.voicePrompts = voicePrompts
         self.previews = previews
         self.urgentCare = urgentCare
+        self.safetySupport = safetySupport
         self._initialQuestionnaire = initialQuestionnaire
         self.tasks = tasks
     }
@@ -147,7 +151,8 @@ public struct Study: Identifiable, Hashable, Sendable {
         summarizeSingleResourcePrompt: FHIRPrompt?,
         interpretMultipleResourcesPrompt: FHIRPrompt?,
         longitudinal: Longitudinal,
-        chatFunctionName: String = Study.defaultChatFunctionName
+        chatFunctionName: String = Study.defaultChatFunctionName,
+        safetySupport: SafetySupport = .unitedStates
     ) {
         self.init(
             id: id,
@@ -160,7 +165,8 @@ public struct Study: Identifiable, Hashable, Sendable {
             chatTitleConfig: .studyTitle,
             initialQuestionnaire: nil,
             tasks: [],
-            chatFunctionName: chatFunctionName
+            chatFunctionName: chatFunctionName,
+            safetySupport: safetySupport
         )
         self.longitudinal = longitudinal
     }
