@@ -1005,7 +1005,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dismiss"
+            "value" : "Dismiss Notice"
           }
         }
       }
@@ -1105,6 +1105,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nobody from the study reads your messages as they arrive."
+          }
+        }
+      }
+    },
+    "SAFETY_TEXT %@" : {
+      "comment" : "A button that writes a text message to the number named here.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text %@"
           }
         }
       }

@@ -137,7 +137,7 @@ final class FirebaseEndToEndTests: XCTestCase, Sendable {
         XCTAssertFalse(app.staticTexts["ChatSafetySupportTitle"].exists, "Nothing here calls for immediate help.")
         keepScreenshot(of: app, named: "Medical Advice Notice")
 
-        app.buttons["Dismiss"].tap()
+        app.buttons["Dismiss Notice"].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
     }
 
