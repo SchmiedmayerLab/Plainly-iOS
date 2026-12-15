@@ -18,18 +18,16 @@ struct ChatSafetyNoticesTests {
     private let clear = ChatSafetyVerdict(source: .participant, result: .clear)
 
     @Test
-    func helpComesUpOnceWhileAChatIsOpenAndStays() {
+    func helpComesUpOncePerChatAndItsNoticeStays() {
         var notices = ChatSafetyNotices()
 
         #expect(notices.apply(crisis) == .crisis)
         #expect(notices.apply(crisis) == nil)
         #expect(notices.apply(clear) == nil)
-        notices.dismiss(.crisis)
-        #expect(notices.active == [.crisis])
+        #expect(notices.apply(emergency) == nil, "Another kind of help does not interrupt again either.")
 
-        notices.reopen()
-        #expect(notices.active == [.crisis])
-        #expect(notices.apply(crisis) == .crisis)
+        notices.dismiss(.crisis)
+        #expect(notices.active == [.crisis, .emergency], "The notices offer what did not come up on its own.")
     }
 
     @Test
@@ -37,8 +35,8 @@ struct ChatSafetyNoticesTests {
         var notices = ChatSafetyNotices()
 
         #expect(notices.apply(advice) == nil)
-        #expect(notices.apply(emergency) == .emergency)
-        #expect(notices.apply(crisis) == .crisis)
+        #expect(notices.apply(emergency) == .emergency, "A notice about an answer does not use up the interruption.")
+        _ = notices.apply(crisis)
 
         #expect(notices.active == [.crisis, .emergency, .medicalAdvice])
     }

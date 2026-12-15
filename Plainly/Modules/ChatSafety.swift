@@ -34,7 +34,6 @@ final class ChatSafety: Module, EnvironmentAccessible, Sendable {
     /// Makes `chatId` the chat that new messages belong to.
     func open(chatId: String) {
         self.chatId = chatId
-        noticesByChat[chatId]?.reopen()
     }
 
     func notices(inChat chatId: String) -> [ChatSafetyNotices.Notice] {

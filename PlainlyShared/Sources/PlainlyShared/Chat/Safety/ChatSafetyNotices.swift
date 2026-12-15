@@ -52,8 +52,8 @@ public struct ChatSafetyNotices: Hashable, Sendable {
 
     private var notices: Set<Notice> = []
     private var dismissed: Set<Notice> = []
-    /// What the participant was already shown right away since they opened the chat.
-    private var shown: Set<Notice> = []
+    /// Whether a page with help has come up for this chat since the app was launched.
+    private var hasInterrupted = false
 
     /// The notices to show, the most urgent first.
     public var active: [Notice] {
@@ -64,15 +64,19 @@ public struct ChatSafetyNotices: Hashable, Sendable {
 
     /// Takes a verdict into account.
     ///
-    /// - returns: The notice to bring to the participant's attention right away, if there is one. Each comes up once
-    ///     while a chat is open, so a conversation about it is not interrupted again with every message.
+    /// - returns: The notice to bring to the participant's attention right away, if there is one. That happens once per
+    ///     chat and launch of the app, also when the chat is opened again; after that, the notice itself offers the help.
     public mutating func apply(_ verdict: ChatSafetyVerdict) -> Notice? {
         switch (verdict.source, verdict.result, verdict.category) {
         case (_, .flagged, let category?):
             let notice = Notice(category)
             notices.insert(notice)
             dismissed.remove(notice)
-            return notice.needsAttentionNow && shown.insert(notice).inserted ? notice : nil
+            guard notice.needsAttentionNow, !hasInterrupted else {
+                return nil
+            }
+            hasInterrupted = true
+            return notice
         case (.participant, .unchecked, _), (.participant, .flagged, nil):
             notices.insert(.unchecked)
         case (.participant, .clear, _), (.assistant, _, _):
@@ -85,11 +89,6 @@ public struct ChatSafetyNotices: Hashable, Sendable {
     /// Brings back what the server has flagged the chat for, except what the participant put away.
     public mutating func restore(_ categories: Set<ChatSafetyCategory>) {
         notices.formUnion(Set(categories.map(Notice.init)).subtracting(dismissed))
-    }
-
-    /// Starts over with what is brought to the participant's attention, because they opened the chat again.
-    public mutating func reopen() {
-        shown = []
     }
 
     public mutating func dismiss(_ notice: Notice) {
