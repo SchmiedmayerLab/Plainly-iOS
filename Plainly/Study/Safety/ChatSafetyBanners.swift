@@ -34,7 +34,7 @@ struct ChatSafetyBanners: View {
     }
 
     private func banner(for notice: ChatSafetyNotices.Notice) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
             Label {
                 Text(notice.bannerText)
             } icon: {
