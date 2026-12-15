@@ -65,6 +65,7 @@ final class StudySurveyTests: XCTestCase {
             "--mode",
             "study:edu.stanford.plainly.usabilityStudy",
             "--useFirebaseEmulator",
+            "--resetFirebaseAccount",
             "--disableHealthRecords",
             "--firebaseMockScenario",
             "incrementalResponseState"

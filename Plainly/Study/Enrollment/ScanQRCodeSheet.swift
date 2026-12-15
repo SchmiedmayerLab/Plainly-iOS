@@ -54,9 +54,9 @@ private struct ScanQRCodeSheet: View {
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     @State private var rejections = 0
 
-    /// Whether the studies stand in for the camera: a debug build in a simulator.
+    /// Whether the studies stand in for the camera, which a simulator does not have.
     private var isSimulatorList: Bool {
-        #if targetEnvironment(simulator) && DEBUG
+        #if targetEnvironment(simulator)
         true
         #else
         false
@@ -93,15 +93,7 @@ private struct ScanQRCodeSheet: View {
     
     @ViewBuilder private var scanner: some View {
         #if targetEnvironment(simulator)
-        #if DEBUG
         SimulatorStudyList(onSuccess: onSuccess)
-        #else
-        ContentUnavailableView(
-            "No Study Loaded" as String,
-            systemImage: "document.badge.gearshape",
-            description: Text(verbatim: "Launch into study mode by enabling the `--mode study:ID` flag in Xcode (via the `⌘ ⇧ ,` shortcut)")
-        )
-        #endif
         #else
         // The camera fills the sheet, bar and all: the bar and the notice float over it.
         DataScannerView(isScanning: $isScanning, onSuccess: onSuccess) { reason in
@@ -186,43 +178,71 @@ private struct GlassPanel: ViewModifier {
 }
 
 
-#if targetEnvironment(simulator) && DEBUG
-/// No camera in a simulator, so the studies the app ships stand in for the codes that would enrol in them.
+#if targetEnvironment(simulator)
+/// No camera in a simulator, so the studies the app ships stand in for the QR codes that would lead to them.
+///
+/// A QR code can hold an enrollment code, which the participant has to bring here too.
 private struct SimulatorStudyList: View {
     let onSuccess: @Sendable @MainActor (_ payload: String) -> QRCodeScanningResponse
 
+    @State private var enrollmentCode = ""
+    @State private var rejection: LocalizedStringResource?
+
     var body: some View {
+        let code = EnrollmentCode(enrollmentCode)
         List {
             Section {
-                ForEach(Study.enrollable) { study in
-                    Button {
-                        enrol(in: study)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(study.title)
-                            Text(study.id)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                Text("Studies")
+                TextField("Enrollment Code", text: $enrollmentCode)
+                    .monospaced()
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("SimulatedEnrollmentCodeField")
             } footer: {
-                Text("A simulator has no camera; choosing a study here enrols the way its code would.")
+                Text(rejection ?? """
+                    A simulator has no camera; choosing a study here joins it the way its QR code would, with this \
+                    enrollment code in it. Single-session studies also work without one.
+                    """)
+            }
+            Section("Single-Session Studies") {
+                ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
+                    row(
+                        for: study,
+                        payload: enrollmentCode.isEmpty
+                            ? StudyQRCodePayload(studyId: study.id, expires: nil, participantId: "")
+                            : code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) }
+                    )
+                }
+            }
+            Section("Longitudinal Studies") {
+                ForEach(Study.enrollable.filter(\.isLongitudinal)) { study in
+                    row(for: study, payload: code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) })
+                }
             }
         }
     }
 
-    private func enrol(in study: Study) {
-        let payload = StudyQRCodeHandler.QRCodePayload(studyId: study.id, expires: nil, participantId: "")
-        guard let encoded = try? payload.qrCodePayload() else {
-            return
+    /// A study to choose, once there is a `payload` its code would hold.
+    private func row(for study: Study, payload: StudyQRCodePayload?) -> some View {
+        Button {
+            guard let encoded = try? payload?.qrCodePayload() else {
+                return
+            }
+            if case .rejected(let reason) = onSuccess(encoded) {
+                rejection = reason
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(study.title)
+                Text(study.id)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
-        _ = onSuccess(encoded)
+        .buttonStyle(.plain)
+        .disabled(payload == nil)
     }
 }
 #endif
@@ -318,12 +338,14 @@ extension View {
     /// - Note: The caller is responsible for dismissing the sheet.
     ///
     /// - parameter isPresented: Controls the visibility of the sheet.
+    /// - parameter onDismiss: Called once the sheet is gone, which is when a presentation that follows from a code can begin.
     /// - parameter onSuccess: A closure that is called with the first QR the scanner has found.
     func qrCodeScanningSheet(
         isPresented: Binding<Bool>,
+        onDismiss: @escaping @MainActor () -> Void,
         onSuccess: @escaping @Sendable @MainActor (_ payload: String) -> QRCodeScanningResponse
     ) -> some View {
-        self.sheet(isPresented: isPresented) {
+        self.sheet(isPresented: isPresented, onDismiss: onDismiss) {
             ScanQRCodeSheet(onSuccess: onSuccess)
         }
     }

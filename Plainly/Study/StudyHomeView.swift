@@ -15,6 +15,7 @@ import PlainlyShared
 import SwiftUI
 
 
+/// The home of a single session, which lasts until the app is terminated.
 struct StudyHomeView: View {
     private let preloadedStudy: InProgressStudy?
     
@@ -25,6 +26,7 @@ struct StudyHomeView: View {
     @Environment(FirebaseUpload.self) private var uploader: FirebaseUpload?
     @Environment(PendingReportStore.self) private var pendingReports: PendingReportStore?
     @Environment(Screening.self) private var screening
+    @Environment(Participation.self) private var participation
     @WaitingState private var waitingState
     
     @State private var isPresentingQuestionnaire = false
@@ -34,7 +36,6 @@ struct StudyHomeView: View {
         : nil
     
     @State private var isPresentingEarliestHealthRecords = false
-    @State private var isPresentingQRCodeScanner = false
     
     @State private var isPresentingStudyChatView = false
     // periphery:ignore - read and written by PageActions through its binding, which Periphery does not follow
@@ -72,9 +73,6 @@ struct StudyHomeView: View {
             .sheet(isPresented: $isPresentingEarliestHealthRecords) {
                 EarliestHealthRecordsView(dataSource: earliestDates)
                     .presentationDetents([.medium, .large])
-            }
-            .qrCodeScanningSheet(isPresented: $isPresentingQRCodeScanner) { payload in
-                processStudyQRCode(payload)
             }
             .fullScreenCover(isPresented: $isPresentingQuestionnaire) {
                 questionnaireSheetContent
@@ -202,15 +200,15 @@ struct StudyHomeView: View {
         }
     }
 
-    private var studyDescription: some View {
-        let text: LocalizedStringResource = (fhirInterpretationModule.currentStudy?.study.explainer)
-            .map { "\($0)" } ?? "Scan a QR Code to Participate in a Study"
-        return Text(text)
-            .font(.body)
-            .multilineTextAlignment(.center)
-            .foregroundColor(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 32)
+    @ViewBuilder private var studyDescription: some View {
+        if let explainer = fhirInterpretationModule.currentStudy?.study.explainer {
+            Text("\(explainer)")
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 32)
+        }
     }
 
     @ViewBuilder private var recordsStartDateView: some View {
@@ -256,8 +254,6 @@ struct StudyHomeView: View {
     private var primaryActionTitle: Text {
         if waitingState.isWaiting {
             Text("LOADING_HEALTH_RECORDS")
-        } else if fhirInterpretationModule.currentStudy == nil {
-            Text("Scan QR Code")
         } else if isMissingPreChatQuestionnaire {
             Text("Start Questionnaire")
         } else {
@@ -267,9 +263,11 @@ struct StudyHomeView: View {
 
     private func performPrimaryAction() async throws {
         guard fhirInterpretationModule.currentStudy != nil else {
-            isPresentingQRCodeScanner = true
+            AppDiagnostics.study.fault("The study home's action ran without a study")
             return
         }
+        // From here on the session is someone's, and ends with the app.
+        participation.startedSingleSession()
         if isMissingPreChatQuestionnaire {
             isPresentingQuestionnaire = true
             return
@@ -310,25 +308,8 @@ extension StudyHomeView {
         preloadedStudy = nil
     }
 
-    /// A study as it runs here: with its previews on a development deployment, however it was chosen.
     private static func inProgress(_ study: Study, userInfo: [String: String]) -> InProgressStudy {
-        InProgressStudy(study: Deployment.isDevelopment ? study.enablingPreviews() : study, userInfo: userInfo)
-    }
-
-    @MainActor
-    private func processStudyQRCode(_ payload: String) -> QRCodeScanningResponse {
-        guard fhirInterpretationModule.currentStudy == nil else {
-            return .stopScanning
-        }
-        do {
-            let scanResult = try StudyQRCodeHandler.processQRCode(payload: payload)
-            isPresentingQRCodeScanner = false
-            fhirInterpretationModule.currentStudy = Self.inProgress(scanResult.study, userInfo: scanResult.userInfo)
-            return .stopScanning
-        } catch {
-            AppDiagnostics.study.logError(error, context: "Selecting study from QR code")
-            return .rejected(reason: error.reason)
-        }
+        InProgressStudy.starting(study, userInfo: userInfo)
     }
 
     @MainActor

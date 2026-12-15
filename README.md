@@ -58,10 +58,13 @@ For development without participant data, the app includes [Synthea](https://pub
 
 All chat requests are dispatched to the Firebase `chat` function, which holds the inference credentials and resolves the provider and endpoint from the model identifier a study defines. The app never talks to an inference API directly, so local testing requires either the Firebase emulator (see below) or the staging backend.
 
-When running Plainly via Xcode, you can use the `--mode` CLI flag to control the behavior of the app (configurable via the Run scheme):
-- `--mode test` loads the bundled synthetic patients instead of health records;
-- `--mode study:<study-id>` launches Plainly into its study mode, loads the study with the specified ID from `PlainlyStudyDefinitions`, and automatically opens it;
-- `--mode study` launches Plainly into its study mode, showing a "Scan QR Code" button to select and open a study.
+When running Plainly via Xcode, these launch arguments control how it starts (configurable via the Run scheme):
+- `--mode study`, the default from `UserStudyConfig.plist`: the onboarding ends where participants join a study, with an enrollment code or a study's QR code. In the simulator, a list of the studies stands in for the camera, with a field for the enrollment code a QR code can hold.
+- `--mode study:<study-id>` makes every launch about the study with that ID from `PlainlyStudyDefinitions`: a single-session study opens right away, and for a longitudinal one the onboarding takes only its own enrollment and QR codes.
+- `--sampleHealthRecords` loads the bundled synthetic patients instead of health records.
+- `--simulateOffline` acts as if the device had no internet connection. Plainly needs one for everything, so while offline a notice covers the whole app, sheets included.
+
+A single session, joined with a QR code or a code for a single-session study, lasts until the app is terminated. The next launch signs its anonymous account out, forgets what its screening decided, and shows the onboarding again for the next person. A participant enrolled in a longitudinal study stays signed in.
 
 ### Screenshots
 
@@ -100,6 +103,20 @@ swift run PlainlyCLI export-config -f ~/GoogleService-Info.plist ../Plainly/Supp
 ```
 
 Study reports are uploaded to Firebase Storage. A report that cannot be uploaded is kept in Application Support, surfaced on the study home screen, and retried when the participant returns to that screen or relaunches the app.
+
+### Longitudinal Studies
+
+A study can also run over weeks instead of one session. Plainly can offer any number of longitudinal studies next to the single-session ones, each with its own consent, schedule, surveys, model and prompts; a participant takes part in one at a time. To add one:
+
+1. Define it in `PlainlyStudyDefinitions` like any other study, with the `Study` initializer that takes a `Study.Longitudinal`, and list it in `Study.allStudies`.
+2. Add its consent document to `Plainly/Resources/Consent/`.
+3. Create its enrollment codes with Plainly-Firebase's `create-enrollment-codes` script, which also saves a QR code for each with `--qr-codes`.
+
+`Study.Longitudinal` says how many days the study runs and how many wrap-up days follow, the name of its Markdown consent document, and the surveys it asks outside of any chat. Without a consent document, participants enroll without signing in the app, and the study's enrollment codes need `--consent-outside-app` (see the Plainly-Firebase README). Each `ScheduledSurvey` is due once (`.once(onDay:)`) or repeatedly (`.repeating(every:startingOnDay:)`), counted in calendar days from enrollment; a repeating survey's occurrence stays open until the next one is due, after which an unanswered one counts as missed. A mandatory survey closes every chat until it is answered; starting one says so and offers to open the survey. Once the study ends, chats close, and during the wrap-up participants can still read them and answer a closing survey while the app thanks them and offers to finalize their participation. When the wrap-up is over, or a participant finalizes earlier, the app signs them out and starts over. Development builds offer two to try all of it with: `Study.longitudinalDemo` runs for four weeks, and `Study.dailyCheckInDemo` for one.
+
+Participants join with an enrollment code at the onboarding's last step, after the disclaimer and health records. They type it, or scan a QR code that holds it, which comes from the `create-enrollment-codes` script or, one at a time, from the app's QR code generator. Either way, the server checks the code before the study's consent shows, and the signed PDF goes to `studies/<study>/consents/<uid>/` in Storage before the participant is enrolled. An enrollment code for a single-session study starts a session; that study's QR code can also do so without one. Codes live in Plainly-Firebase's `enrollmentCodes` collection and are checked by its `lookupEnrollmentCode` and `enrollInStudy` functions, which record the enrollment on the participant's `users/<uid>` document.
+
+There is no login. The first launch creates an anonymous Firebase account, and Plainly remembers its id in the keychain so that it never creates another one: a participant whose account went missing is asked to contact the study team, showing the id of the account they had. Chats and survey answers are stored in Firestore under `users/<uid>/chats` and `users/<uid>/surveyResponses`; the app lists the chats most recently active first and restores a chat from the server when it is opened. Messages hold what the participant wrote and the answers they read; the health records the model looked up stay on the device.
 
 ### Screening
 

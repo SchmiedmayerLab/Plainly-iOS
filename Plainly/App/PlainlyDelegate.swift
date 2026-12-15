@@ -29,6 +29,9 @@ final class PlainlyDelegate: GroveAppDelegate {
 
     override var configuration: Configuration {
         Configuration(standard: PlainlyStandard()) {
+            // Ends the single session the app was terminated in, before anything reads the account or screening.
+            Participation()
+            Connectivity()
             if !FeatureFlags.disableFirebase, let config = firebaseConfig {
                 firebaseModules(using: config)
             }
@@ -101,12 +104,16 @@ final class PlainlyDelegate: GroveAppDelegate {
         if FeatureFlags.useFirebaseEmulator {
             FirebaseStorageConfiguration(emulatorSettings: (host: Self.emulatorHost, port: 9199))
             FirebaseFunctions(emulatorHost: Self.emulatorHost, port: 5001)
+            FirestoreConfiguration(emulatorHost: Self.emulatorHost)
         } else {
             FirebaseStorageConfiguration()
             FirebaseFunctions()
+            FirestoreConfiguration()
         }
+        ParticipantAccount()
         FirebaseUpload()
         PendingReportStore()
+        StudyEnrollment()
     }
 
     private func firebaseOptions(using config: AppConfigFile.FirebaseConfigDictionary) -> FirebaseOptions {
