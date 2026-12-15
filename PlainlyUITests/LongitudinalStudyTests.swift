@@ -154,11 +154,13 @@ final class LongitudinalStudyTests: XCTestCase, Sendable { // swiftlint:disable:
         for contact in ["Call 988", "Text 988", "In Danger? Call 911"] {
             XCTAssertTrue(app.descendants(matching: .any)[contact].firstMatch.exists, "'\(contact)' is missing.")
         }
+        keepScreenshot(of: app, named: "Crisis Page")
         app.buttons["Close"].tap()
         XCTAssertTrue(support.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 10), "The failed answer does not show.")
         let help = app.buttons["ChatSafetyHelpButton"]
         XCTAssertTrue(help.exists, "Help is out of reach once its page was closed.")
+        keepScreenshot(of: app, named: "Crisis Notice")
 
         app.terminate()
         app.launchArguments = [
