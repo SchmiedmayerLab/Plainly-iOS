@@ -173,10 +173,13 @@ platform :ios do
         "PlainlyUITests/FirebaseEndToEndTests/testChatErrorAfterStreamStartsThroughFirebaseEmulators",
         "PlainlyUITests/FirebaseEndToEndTests/testFailedReportUploadIsRetainedAndRetried",
         "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
+        "PlainlyUITests/FirebaseEndToEndTests/testAnAnswerWithMedicalAdviceStaysWithANotice",
+        "PlainlyUITests/FirebaseEndToEndTests/testAFailedSafetyCheckOffersHelpAndStillAnswers",
         "PlainlyUITests/StudySurveyTests/testClosingTheSurveyDoesNotSkipTheTask",
         "PlainlyUITests/LongitudinalStudyTests/testEnrollConsentSurveyAndChatAcrossLaunches",
         "PlainlyUITests/LongitudinalStudyTests/testWrapUpThanksAndItsEndStartsOver",
-        "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames"
+        "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames",
+        "PlainlyUITests/LongitudinalStudyTests/testCrisisOffersHelpWithoutAnAnswerAndAfterARelaunch"
       ],
       concurrent_workers: 1,
       max_concurrent_simulators: 1,
