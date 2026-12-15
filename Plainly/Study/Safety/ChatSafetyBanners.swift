@@ -34,17 +34,13 @@ struct ChatSafetyBanners: View {
     }
 
     private func banner(for notice: ChatSafetyNotices.Notice) -> some View {
-        HStack {
-            Label {
-                Text(notice.bannerText)
-            } icon: {
-                Image(systemName: notice.symbol)
-                    .foregroundStyle(notice.needsAttentionNow ? .red : .orange)
-                    .accessibilityHidden(true)
-            }
-            .font(.subheadline)
-            .accessibilityIdentifier("ChatSafetyBanner-\(notice)")
-            Spacer(minLength: 8)
+        HStack(spacing: 12) {
+            Image(systemName: notice.symbol)
+                .foregroundStyle(notice.needsAttentionNow ? .red : .orange)
+                .accessibilityHidden(true)
+            Text(notice.bannerText)
+                .accessibilityIdentifier("ChatSafetyBanner-\(notice)")
+            Spacer(minLength: 0)
             if notice.offersHelp {
                 Button("SAFETY_GET_HELP") {
                     chatSafety.presentedNotice = notice
@@ -60,10 +56,10 @@ struct ChatSafetyBanners: View {
                     }
                 }
                 .labelStyle(.iconOnly)
-                .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
         }
+        .font(.subheadline)
     }
 }
 
