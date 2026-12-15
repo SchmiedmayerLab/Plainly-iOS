@@ -41,8 +41,9 @@ struct StudyQRCodePayloadTests {
         #expect(payload.enrollmentCode == nil)
     }
 
+    /// The form that Plainly-Firebase's `create-enrollment-codes` script writes, whose tests pin it too.
     @Test
-    func readsALongitudinalCode() throws {
+    func readsAnEnrollmentCode() throws {
         let payload = try StudyQRCodePayload(qrCodePayload: #"{"s":"\#(Self.studyId)","c":"abcd-1234"}"#)
 
         #expect(payload == StudyQRCodePayload(studyId: Self.studyId, enrollmentCode: try #require(EnrollmentCode("ABCD1234"))))
@@ -53,11 +54,11 @@ struct StudyQRCodePayloadTests {
     func writesOnlyWhatACodeNeeds() throws {
         let session = StudyQRCodePayload(studyId: Self.studyId, expires: nil, participantId: "")
         let expiring = StudyQRCodePayload(studyId: Self.studyId, expires: Date(timeIntervalSince1970: 1_767_225_600.9), participantId: "P-7")
-        let longitudinal = StudyQRCodePayload(studyId: Self.studyId, enrollmentCode: try #require(EnrollmentCode("abcd-1234")))
+        let enrollment = StudyQRCodePayload(studyId: Self.studyId, enrollmentCode: try #require(EnrollmentCode("abcd-1234")))
 
         #expect(try session.qrCodePayload() == #"{"s":"\#(Self.studyId)"}"#)
         #expect(try Self.fields(of: expiring) == Fields(s: Self.studyId, e: 1_767_225_600, i: .init(pid: "P-7")))
-        #expect(try Self.fields(of: longitudinal) == Fields(s: Self.studyId, c: "ABCD1234"))
+        #expect(try Self.fields(of: enrollment) == Fields(s: Self.studyId, c: "ABCD1234"))
     }
 
     @Test(arguments: [

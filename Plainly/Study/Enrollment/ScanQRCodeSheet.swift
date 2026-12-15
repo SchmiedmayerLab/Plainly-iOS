@@ -179,9 +179,9 @@ private struct GlassPanel: ViewModifier {
 
 
 #if targetEnvironment(simulator)
-/// No camera in a simulator, so the studies the app ships stand in for the codes that would enrol in them.
+/// No camera in a simulator, so the studies the app ships stand in for the QR codes that would lead to them.
 ///
-/// A longitudinal study's code carries an enrollment code, which the participant has to bring here too.
+/// A QR code can hold an enrollment code, which the participant has to bring here too.
 private struct SimulatorStudyList: View {
     let onSuccess: @Sendable @MainActor (_ payload: String) -> QRCodeScanningResponse
 
@@ -189,16 +189,8 @@ private struct SimulatorStudyList: View {
     @State private var rejection: LocalizedStringResource?
 
     var body: some View {
+        let code = EnrollmentCode(enrollmentCode)
         List {
-            Section {
-                ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
-                    row(for: study, payload: StudyQRCodePayload(studyId: study.id, expires: nil, participantId: ""))
-                }
-            } header: {
-                Text("Single-Session Studies")
-            } footer: {
-                Text("A simulator has no camera; choosing a study here enrols the way its code would.")
-            }
             Section {
                 TextField("Enrollment Code", text: $enrollmentCode)
                     .monospaced()
@@ -206,14 +198,25 @@ private struct SimulatorStudyList: View {
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .accessibilityIdentifier("SimulatedEnrollmentCodeField")
-                let code = EnrollmentCode(enrollmentCode)
+            } footer: {
+                Text(rejection ?? """
+                    A simulator has no camera; choosing a study here joins it the way its QR code would, with this \
+                    enrollment code in it. Single-session studies also work without one.
+                    """)
+            }
+            Section("Single-Session Studies") {
+                ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
+                    row(
+                        for: study,
+                        payload: code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) }
+                            ?? StudyQRCodePayload(studyId: study.id, expires: nil, participantId: "")
+                    )
+                }
+            }
+            Section("Longitudinal Studies") {
                 ForEach(Study.enrollable.filter(\.isLongitudinal)) { study in
                     row(for: study, payload: code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) })
                 }
-            } header: {
-                Text("Longitudinal Studies")
-            } footer: {
-                Text(rejection ?? "Enter one of the study's enrollment codes first, which its QR code would hold.")
             }
         }
     }

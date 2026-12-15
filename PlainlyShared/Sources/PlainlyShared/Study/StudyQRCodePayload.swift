@@ -11,8 +11,10 @@ public import Foundation
 
 /// What a study's QR code holds: the study it leads to, and what joining that study takes.
 ///
-/// A single-session study starts from the code alone. A longitudinal study's code carries an ``EnrollmentCode``, which
-/// the server checks the same way as one the participant types.
+/// A QR code with an ``EnrollmentCode`` works like typing that code: the server checks it and knows which participant it
+/// was made for. A longitudinal study needs one, while a single-session study can also start from its QR code alone.
+///
+/// Plainly-Firebase's `create-enrollment-codes` script creates QR codes with an enrollment code too, in this format.
 ///
 /// Printed codes outlive the app versions that created them, so fields can be added but never renamed or removed.
 public struct StudyQRCodePayload: Hashable, Sendable {
@@ -21,10 +23,10 @@ public struct StudyQRCodePayload: Hashable, Sendable {
     public let expires: Date?
     /// What the study team wants recorded with the session, e.g. the participant's id under `pid`.
     public let userInfo: [String: String]
-    /// The code that enrolls the participant, for a longitudinal study.
+    /// The code the participant joins the study with, which a longitudinal study requires.
     public let enrollmentCode: EnrollmentCode?
 
-    /// Creates the payload of a single-session study's QR code.
+    /// Creates the payload of a QR code that starts a session of a single-session study on its own.
     public init(studyId: Study.ID, expires: Date?, participantId: String) {
         self.studyId = studyId
         self.expires = expires
@@ -32,7 +34,7 @@ public struct StudyQRCodePayload: Hashable, Sendable {
         self.enrollmentCode = nil
     }
 
-    /// Creates the payload of a longitudinal study's QR code, which works for as long as its enrollment code does.
+    /// Creates the payload of a QR code that holds an enrollment code, which works for as long as that code does.
     public init(studyId: Study.ID, enrollmentCode: EnrollmentCode) {
         self.studyId = studyId
         self.expires = nil

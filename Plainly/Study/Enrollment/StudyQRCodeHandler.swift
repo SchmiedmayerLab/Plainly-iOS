@@ -21,7 +21,7 @@ enum StudyQRCodeHandler {
         case otherStudy
         /// The study runs over weeks, and the code holds no enrollment code to it.
         case missingEnrollmentCode
-        /// The study runs over weeks, and this launch has no server to enroll participants with.
+        /// The code holds an enrollment code, and this launch has no server to check it with.
         case enrollmentUnavailable
 
         /// What the scanner tells the participant, who can act on none of it but should know which it is.
@@ -47,7 +47,7 @@ enum StudyQRCodeHandler {
     enum ScanResult: Hashable {
         /// A session of a single-session study, which starts right away.
         case session(study: Study, userInfo: [String: String])
-        /// Enrolling in a longitudinal study, once the server has accepted the code and the participant has consented.
+        /// Joining the study with an enrollment code, as if the participant had typed it.
         case enrollment(study: Study, code: EnrollmentCode)
     }
 
@@ -55,7 +55,7 @@ enum StudyQRCodeHandler {
     ///
     /// - parameter payloadString: What the QR code holds.
     /// - parameter launchStudy: The study every launch is for, if there is one; a code for any other is rejected.
-    /// - parameter canEnroll: Whether this launch can reach the server that enrolls participants in longitudinal studies.
+    /// - parameter canEnroll: Whether this launch can reach the server that checks enrollment codes.
     static func processQRCode(
         payload payloadString: String,
         launchStudy: Study?,
@@ -76,16 +76,18 @@ enum StudyQRCodeHandler {
         if let expirationTimestamp = payload.expires, expirationTimestamp < .now {
             throw .expiredTimestamp
         }
-        guard study.isLongitudinal else {
-            return .session(study: study, userInfo: payload.userInfo)
+        // An enrollment code counts for a single-session study too: the server knows whether it is still good, and who
+        // the session belongs to.
+        if let code = payload.enrollmentCode {
+            guard canEnroll else {
+                throw .enrollmentUnavailable
+            }
+            return .enrollment(study: study, code: code)
         }
-        guard let code = payload.enrollmentCode else {
+        guard !study.isLongitudinal else {
             throw .missingEnrollmentCode
         }
-        guard canEnroll else {
-            throw .enrollmentUnavailable
-        }
-        return .enrollment(study: study, code: code)
+        return .session(study: study, userInfo: payload.userInfo)
     }
 }
 

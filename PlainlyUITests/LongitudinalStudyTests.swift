@@ -18,6 +18,7 @@ import XCTestExtensions
 final class LongitudinalStudyTests: XCTestCase, Sendable {
     private static let studyId = "edu.stanford.plainly.longitudinalDemo"
     private static let otherStudyId = "edu.stanford.plainly.dailyCheckInDemo"
+    private static let singleSessionStudyId = "edu.stanford.plainly.usabilityStudy"
     private static let userMessage = "What does my latest lab result mean?"
 
     private static var firestoreDocuments: String {
@@ -156,14 +157,15 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 30), "The app did not start over once the wrap-up was over.")
     }
 
-    /// A longitudinal study's QR code holds an enrollment code and the study it is for: the code is checked like a typed
-    /// one, against that study, whose consent then leads to its own home.
+    /// A QR code can hold an enrollment code and the study it is for: the code is checked like a typed one, against that
+    /// study. A longitudinal study's consent then leads to its own home.
     func testQRCodeEnrollsInTheStudyItNames() async throws {
         let code = try await Self.createEnrollmentCode(participantId: "ui-test-qr", to: Self.otherStudyId)
         let app = launchToJoiningAStudy()
 
-        // A code for another study than the QR code names is refused, without using it up.
-        try scanQRCode(of: Self.studyId, holding: code, in: app)
+        // A code for another study than the QR code names is refused, without using it up, even when that study could
+        // start a session without a code.
+        try scanQRCode(of: Self.singleSessionStudyId, holding: code, in: app)
         let refusal = app.alerts.firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 15), "The code of another study was not refused.")
         XCTAssertTrue(refusal.staticTexts.containing(NSPredicate(format: "label CONTAINS 'different study'")).firstMatch.exists)
