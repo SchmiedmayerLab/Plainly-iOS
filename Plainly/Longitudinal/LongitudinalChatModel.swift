@@ -47,6 +47,11 @@ final class LongitudinalChatModel {
         return llmSession
     }
 
+    /// Whether nothing has been written in this chat, so the participant opened it to start writing.
+    var isNew: Bool {
+        !exists
+    }
+
     /// How many conversations the interpretation module has started, which tells the chat its session was replaced.
     var conversationGeneration: Int {
         interpretationModule.conversationGeneration
