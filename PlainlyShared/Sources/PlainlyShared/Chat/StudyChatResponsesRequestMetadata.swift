@@ -25,6 +25,8 @@ public struct StudyChatResponsesRequestMetadata: Sendable {
     /// Told apart by the health-record tool: everything else sharing this transport — summarizing a single
     /// resource, describing an annotated image — asks the model to work on what it was given.
     public let isStudyChatRequest: Bool
+    /// Whether the request asks for an answer to something written, rather than returning the result of a tool call.
+    public let carriesUserMessage: Bool
 
     /// Parses metadata from a Responses API request body.
     public init(body: String) throws {
@@ -39,5 +41,7 @@ public struct StudyChatResponsesRequestMetadata: Sendable {
             ($0["type"] as? String) == "function" && ($0["name"] as? String) == FHIRGetResourceLLMTool.toolName
         }
         usesStreaming = json["stream"] as? Bool ?? false
+        let lastItem = (json["input"] as? [[String: Any]])?.last { !["system", "developer"].contains($0["role"] as? String) }
+        carriesUserMessage = json["input"] is String || (lastItem?["role"] as? String) == "user"
     }
 }
