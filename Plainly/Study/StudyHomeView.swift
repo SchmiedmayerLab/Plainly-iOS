@@ -80,6 +80,8 @@ struct StudyHomeView: View {
             .fullScreenCover(isPresented: $isPresentingStudyChatView) {
                 chatSheetContent
             }
+            // A verdict can arrive just after the participant closed the chat it belongs to.
+            .offersChatSafetySupport(for: fhirInterpretationModule.currentStudy?.study, isEnabled: !isPresentingStudyChatView)
             .onChange(of: isPresentingStudyChatView) { _, isPresenting in
                 guard !isPresenting else {
                     return

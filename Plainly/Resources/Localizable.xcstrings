@@ -1065,6 +1065,28 @@
         }
       }
     },
+    "SAFETY_HELP_MESSAGE %@ %@" : {
+      "comment" : "Shown to a participant who asked for help after their message could not be checked; names the crisis line and the emergency number. PLACEHOLDER: needs clinical and IRB review.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you are in a crisis or thinking about hurting yourself, the %1$@ is free, confidential, and open day and night. In an emergency, call %2$@."
+          }
+        }
+      }
+    },
+    "SAFETY_HELP_TITLE" : {
+      "comment" : "The title of the page that offers help to a participant whose message could not be checked. PLACEHOLDER: needs clinical and IRB review.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help Is Available"
+          }
+        }
+      }
+    },
     "SAFETY_MEDICAL_ADVICE_BANNER" : {
       "comment" : "Stays at the top of a chat in which an answer may have told the participant what to do about their care. PLACEHOLDER: needs clinical and IRB review.",
       "localizations" : {

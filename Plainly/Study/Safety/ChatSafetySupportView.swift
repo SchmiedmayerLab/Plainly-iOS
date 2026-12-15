@@ -12,15 +12,25 @@ import SwiftUI
 
 /// Puts up the help a verdict calls for, above whatever the view shows.
 private struct ChatSafetySupportSheet: ViewModifier {
-    let study: Study
+    let study: Study?
+    let isEnabled: Bool
 
     @Environment(ChatSafety.self) private var chatSafety
 
+    private var presentedNotice: Binding<ChatSafetyNotices.Notice?> {
+        Binding {
+            isEnabled ? chatSafety.presentedNotice : nil
+        } set: { notice in
+            if isEnabled {
+                chatSafety.presentedNotice = notice
+            }
+        }
+    }
+
     func body(content: Content) -> some View {
-        @Bindable var chatSafety = chatSafety
         content
-            .sheet(item: $chatSafety.presentedNotice) { notice in
-                ChatSafetySupportView(notice: notice, support: study.safetySupport, urgentCare: study.urgentCare)
+            .sheet(item: presentedNotice) { notice in
+                ChatSafetySupportView(notice: notice, support: study?.safetySupport ?? .unitedStates, urgentCare: study?.urgentCare)
             }
     }
 }
@@ -46,7 +56,7 @@ struct ChatSafetySupportView: View {
                         .font(.system(size: 44))
                         .foregroundStyle(.red)
                         .accessibilityHidden(true)
-                    Text(notice == .emergency ? "SAFETY_EMERGENCY_TITLE" : "SAFETY_CRISIS_TITLE")
+                    Text(title)
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("ChatSafetySupportTitle")
@@ -72,10 +82,19 @@ struct ChatSafetySupportView: View {
         }
     }
 
+    private var title: LocalizedStringResource {
+        switch notice {
+        case .crisis: "SAFETY_CRISIS_TITLE"
+        case .emergency: "SAFETY_EMERGENCY_TITLE"
+        case .unchecked, .medicalAdvice: "SAFETY_HELP_TITLE"
+        }
+    }
+
     private var message: LocalizedStringResource {
         switch notice {
+        case .crisis: "SAFETY_CRISIS_MESSAGE \(support.crisisLine.name)"
         case .emergency: "SAFETY_EMERGENCY_MESSAGE \(support.emergencyNumber)"
-        default: "SAFETY_CRISIS_MESSAGE \(support.crisisLine.name)"
+        case .unchecked, .medicalAdvice: "SAFETY_HELP_MESSAGE \(support.crisisLine.name) \(support.emergencyNumber)"
         }
     }
 
@@ -132,8 +151,10 @@ struct ChatSafetySupportView: View {
 
 extension View {
     /// Shows participants who can help them as soon as the safety check finds that they may need it.
-    func offersChatSafetySupport(for study: Study) -> some View {
-        modifier(ChatSafetySupportSheet(study: study))
+    ///
+    /// - parameter isEnabled: `false` while another view with this modifier covers this one, and offers the help instead.
+    func offersChatSafetySupport(for study: Study?, isEnabled: Bool = true) -> some View {
+        modifier(ChatSafetySupportSheet(study: study, isEnabled: isEnabled))
     }
 }
 
@@ -141,6 +162,10 @@ extension View {
 #if DEBUG
 #Preview("Crisis") {
     ChatSafetySupportView(notice: .crisis, support: .unitedStates, urgentCare: nil)
+}
+
+#Preview("Unchecked") {
+    ChatSafetySupportView(notice: .unchecked, support: .unitedStates, urgentCare: nil)
 }
 
 #Preview("Emergency") {
