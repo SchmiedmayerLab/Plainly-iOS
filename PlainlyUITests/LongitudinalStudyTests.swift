@@ -186,7 +186,12 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         let codeField = app.textFields["SimulatedEnrollmentCodeField"]
         XCTAssertTrue(codeField.waitForExistence(timeout: 5))
         try codeField.enter(value: code)
-        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", studyId)).firstMatch.tap()
+        let study = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", studyId)).firstMatch
+        // The list only creates the rows on screen, which on most iPhones leaves out its last ones.
+        for _ in 0..<4 where !(study.exists && study.isHittable) {
+            app.swipeUp()
+        }
+        study.tap()
         XCTAssertTrue(app.navigationBars["Choose a Study"].waitForNonExistence(timeout: 5), "Choosing a study did not close the list.")
     }
 
