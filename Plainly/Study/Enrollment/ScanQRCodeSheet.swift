@@ -208,8 +208,9 @@ private struct SimulatorStudyList: View {
                 ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
                     row(
                         for: study,
-                        payload: code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) }
-                            ?? StudyQRCodePayload(studyId: study.id, expires: nil, participantId: "")
+                        payload: enrollmentCode.isEmpty
+                            ? StudyQRCodePayload(studyId: study.id, expires: nil, participantId: "")
+                            : code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) }
                     )
                 }
             }
