@@ -10,7 +10,7 @@ import XCTest
 import XCTestExtensions
 
 
-/// A simulator has no camera to scan an enrollment code with, so a debug build lists the studies where the scanner
+/// A simulator has no camera to scan an enrollment code with, so the app lists the studies there where the scanner
 /// would be; choosing one enrols the way its code would.
 final class EnrollmentTests: XCTestCase {
     override func setUp() async throws {

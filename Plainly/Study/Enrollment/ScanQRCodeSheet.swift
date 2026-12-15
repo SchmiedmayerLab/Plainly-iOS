@@ -54,9 +54,9 @@ private struct ScanQRCodeSheet: View {
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     @State private var rejections = 0
 
-    /// Whether the studies stand in for the camera: a debug build in a simulator.
+    /// Whether the studies stand in for the camera, which a simulator does not have.
     private var isSimulatorList: Bool {
-        #if targetEnvironment(simulator) && DEBUG
+        #if targetEnvironment(simulator)
         true
         #else
         false
@@ -93,15 +93,7 @@ private struct ScanQRCodeSheet: View {
     
     @ViewBuilder private var scanner: some View {
         #if targetEnvironment(simulator)
-        #if DEBUG
         SimulatorStudyList(onSuccess: onSuccess)
-        #else
-        ContentUnavailableView(
-            "No Study Loaded" as String,
-            systemImage: "document.badge.gearshape",
-            description: Text(verbatim: "Launch into study mode by enabling the `--mode study:ID` flag in Xcode (via the `⌘ ⇧ ,` shortcut)")
-        )
-        #endif
         #else
         // The camera fills the sheet, bar and all: the bar and the notice float over it.
         DataScannerView(isScanning: $isScanning, onSuccess: onSuccess) { reason in
@@ -186,7 +178,7 @@ private struct GlassPanel: ViewModifier {
 }
 
 
-#if targetEnvironment(simulator) && DEBUG
+#if targetEnvironment(simulator)
 /// No camera in a simulator, so the studies the app ships stand in for the codes that would enrol in them.
 ///
 /// A longitudinal study's code carries an enrollment code, which the participant has to bring here too.
