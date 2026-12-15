@@ -27,9 +27,6 @@ extension Study {
             ragEnabled: false,
             summarizeSingleResourcePrompt: nil,
             interpretMultipleResourcesPrompt: nil,
-            chatTitleConfig: .studyTitle,
-            initialQuestionnaire: nil,
-            tasks: [],
             longitudinal: Longitudinal(
                 durationInDays: 28,
                 wrapUpInDays: 3,

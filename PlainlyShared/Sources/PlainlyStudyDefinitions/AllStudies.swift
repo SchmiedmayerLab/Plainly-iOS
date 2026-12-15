@@ -10,14 +10,14 @@ public import PlainlyShared
 
 
 extension Study {
-    /// All studies participants can take part in.
+    /// All studies participants can take part in, single-session and longitudinal ones alike.
     public static var allStudies: [Study] {
         [.usabilityStudy, .gynStudy, .spineAI, .languageStudy, .pedCardioStudy]
     }
 
     /// Studies that only exist to try something out, which development builds offer next to ``allStudies``.
     public static var previewStudies: [Study] {
-        [.voiceDemo, .longitudinalDemo]
+        [.voiceDemo, .longitudinalDemo, .dailyCheckInDemo]
     }
 }
 

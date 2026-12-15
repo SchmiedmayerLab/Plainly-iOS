@@ -19,8 +19,6 @@ extension Study {
         case duplicateTaskId(study: Study.ID, task: Study.Task.ID)
         /// The study pins a model that Plainly does not support.
         case unsupportedModel(study: Study.ID, model: String)
-        /// A longitudinal study defines guided tasks or an initial questionnaire, which its chats never present.
-        case longitudinalStudyWithSessionContent(study: Study.ID)
         /// Two scheduled surveys share an identifier, so their responses would overwrite each other.
         case duplicateSurveyId(study: Study.ID, survey: ScheduledSurvey.ID)
         /// A scheduled survey's identifier cannot be part of a Firestore document id.
@@ -38,8 +36,6 @@ extension Study {
                 "Study '\(study)' uses the task id '\(task)' more than once."
             case let .unsupportedModel(study, model):
                 "Study '\(study)' uses the unsupported model '\(model)'."
-            case .longitudinalStudyWithSessionContent(let study):
-                "Longitudinal study '\(study)' defines tasks or an initial questionnaire, which it never presents."
             case let .duplicateSurveyId(study, survey):
                 "Study '\(study)' uses the survey id '\(survey)' more than once."
             case let .invalidSurveyId(study, survey):
@@ -80,9 +76,6 @@ extension Study {
 
     private static func longitudinalIssues(of study: Study, _ longitudinal: Study.Longitudinal) -> [ValidationIssue] {
         var issues: [ValidationIssue] = []
-        if !study.tasks.isEmpty || study.hasInitialQuestionnaire {
-            issues.append(.longitudinalStudyWithSessionContent(study: study.id))
-        }
         var seenSurveyIds: Set<ScheduledSurvey.ID> = []
         for survey in longitudinal.surveys {
             if !seenSurveyIds.insert(survey.id).inserted {
