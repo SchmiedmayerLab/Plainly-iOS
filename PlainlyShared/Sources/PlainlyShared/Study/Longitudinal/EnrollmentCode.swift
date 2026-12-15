@@ -9,7 +9,7 @@
 import Foundation
 
 
-/// A code a participant types to join a study.
+/// A code a participant joins a study with, typed or scanned from the study's QR code.
 ///
 /// Codes are validated by the `lookupEnrollmentCode` and `enrollInStudy` Firebase functions, which normalize them
 /// the same way: case, spaces and dashes do not matter, so `abcd-1234` and `ABCD1234` are the same code.
@@ -21,7 +21,7 @@ public struct EnrollmentCode: Hashable, Sendable, CustomStringConvertible {
         normalized
     }
 
-    /// Normalizes what the participant typed, or fails if it cannot be a code at all.
+    /// Normalizes what the participant entered, or fails if it cannot be a code at all.
     ///
     /// Checked on the device only to answer a typo right away; the server decides whether the code exists.
     public init?(_ input: String) {
@@ -38,5 +38,22 @@ public struct EnrollmentCode: Hashable, Sendable, CustomStringConvertible {
             return nil
         }
         self.normalized = normalized
+    }
+}
+
+
+extension EnrollmentCode: Codable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let input = try container.decode(String.self)
+        guard let code = Self(input) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not an enrollment code.")
+        }
+        self = code
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(normalized)
     }
 }

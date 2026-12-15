@@ -20,6 +20,17 @@ struct CreateEnrollmentQRCodeSheet: View {
         var validDuration: Duration = .seconds(5)
         var correctionLevel: QRCodeGenerator.CorrectionLevel = .high
         var participantId: String = ""
+        /// The code a longitudinal study's QR code enrolls participants with.
+        var enrollmentCode: String = ""
+
+        var study: Study? {
+            studyId.flatMap(Study.enrollable(withId:))
+        }
+
+        /// Whether the QR code is made anew every few seconds, which only a session's is.
+        var refreshes: Bool {
+            expires && study?.isLongitudinal == false
+        }
     }
     
     @State private var options = CodeGenerationOptions()
@@ -45,7 +56,7 @@ struct CreateEnrollmentQRCodeSheet: View {
             updateQRCode()
             imageRefreshTask?.cancel()
             imageRefreshTask = Task {
-                guard options.expires else {
+                guard options.refreshes else {
                     return
                 }
                 while true {
@@ -67,6 +78,8 @@ struct CreateEnrollmentQRCodeSheet: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 600, height: 600)
+            } else if options.study?.isLongitudinal == true {
+                Text("Enter an enrollment code on the right.")
             } else {
                 Text("Select a study on the right.")
             }
@@ -74,32 +87,23 @@ struct CreateEnrollmentQRCodeSheet: View {
     }
     
     @ViewBuilder private var rightColumn: some View {
-        Form { // swiftlint:disable:this closure_body_length
+        Form {
             Section {
                 Picker("Study", selection: $options.studyId) {
                     Text("–")
                         .tag(Study.ID?.none)
                         .selectionDisabled()
                     Divider()
-                    ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
+                    ForEach(Study.enrollable) { study in
                         Text(study.title)
                             .tag(study.id)
                     }
                 }
             }
-            Section {
-                Toggle("Expires", isOn: $options.expires)
-                if options.expires {
-                    Picker("Valid for", selection: $options.validDuration) {
-                        let options: [Duration] = [.seconds(5), .seconds(30)]
-                        ForEach(options, id: \.self) { option in
-                            Text(option, format: Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .narrow))
-                                .tag(option)
-                        }
-                    }
-                }
-            } footer: {
-                Text("STUDY_QR_CODE_GEN_EXPIRATION_FOOTER")
+            if options.study?.isLongitudinal == true {
+                enrollmentCodeSection
+            } else {
+                expirationSection
             }
             Section("Other") {
                 Picker("Correction Level", selection: $options.correctionLevel) {
@@ -113,29 +117,69 @@ struct CreateEnrollmentQRCodeSheet: View {
                         .tag(QRCodeGenerator.CorrectionLevel.highest)
                 }
             }
-            Section("Additional Fields") {
-                HStack {
-                    Text("Participant ID")
-                    Spacer()
-                    TextField("", text: $options.participantId)
-                        .monospaced()
-                        .multilineTextAlignment(.trailing)
-                }
+            // The server knows which participant an enrollment code was made for.
+            if options.study?.isLongitudinal != true {
+                additionalFieldsSection
             }
         }
     }
-    
-    private func updateQRCode() {
-        guard let studyId = options.studyId else {
-            qrCode = nil
-            return
+
+    private var additionalFieldsSection: some View {
+        Section("Additional Fields") {
+            HStack {
+                Text("Participant ID")
+                Spacer()
+                TextField("", text: $options.participantId)
+                    .monospaced()
+                    .multilineTextAlignment(.trailing)
+            }
         }
-        let payload = StudyQRCodeHandler.QRCodePayload(
-            studyId: studyId,
+    }
+
+    private var enrollmentCodeSection: some View {
+        Section {
+            TextField("Enrollment Code", text: $options.enrollmentCode)
+                .monospaced()
+                .autocorrectionDisabled()
+        } footer: {
+            Text("STUDY_QR_CODE_GEN_ENROLLMENT_CODE_FOOTER")
+        }
+    }
+
+    private var expirationSection: some View {
+        Section {
+            Toggle("Expires", isOn: $options.expires)
+            if options.expires {
+                Picker("Valid for", selection: $options.validDuration) {
+                    let options: [Duration] = [.seconds(5), .seconds(30)]
+                    ForEach(options, id: \.self) { option in
+                        Text(option, format: Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .narrow))
+                            .tag(option)
+                    }
+                }
+            }
+        } footer: {
+            Text("STUDY_QR_CODE_GEN_EXPIRATION_FOOTER")
+        }
+    }
+    
+    /// What the QR code holds, once the options say enough.
+    private var payload: StudyQRCodePayload? {
+        guard let study = options.study else {
+            return nil
+        }
+        if study.isLongitudinal {
+            return EnrollmentCode(options.enrollmentCode).map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) }
+        }
+        return StudyQRCodePayload(
+            studyId: study.id,
             expires: options.expires ? .now + options.validDuration.timeInterval : nil,
             participantId: options.participantId
         )
-        guard let payload = try? payload.qrCodePayload() else {
+    }
+
+    private func updateQRCode() {
+        guard let payload = try? payload?.qrCodePayload() else {
             qrCode = nil
             return
         }

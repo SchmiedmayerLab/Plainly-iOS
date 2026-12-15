@@ -188,41 +188,65 @@ private struct GlassPanel: ViewModifier {
 
 #if targetEnvironment(simulator) && DEBUG
 /// No camera in a simulator, so the studies the app ships stand in for the codes that would enrol in them.
+///
+/// A longitudinal study's code carries an enrollment code, which the participant has to bring here too.
 private struct SimulatorStudyList: View {
     let onSuccess: @Sendable @MainActor (_ payload: String) -> QRCodeScanningResponse
+
+    @State private var enrollmentCode = ""
+    @State private var rejection: LocalizedStringResource?
 
     var body: some View {
         List {
             Section {
-                ForEach(Study.enrollable) { study in
-                    Button {
-                        enrol(in: study)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(study.title)
-                            Text(study.id)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
+                ForEach(Study.enrollable.filter { !$0.isLongitudinal }) { study in
+                    row(for: study, payload: StudyQRCodePayload(studyId: study.id, expires: nil, participantId: ""))
                 }
             } header: {
-                Text("Studies")
+                Text("Single-Session Studies")
             } footer: {
                 Text("A simulator has no camera; choosing a study here enrols the way its code would.")
+            }
+            Section {
+                TextField("Enrollment Code", text: $enrollmentCode)
+                    .monospaced()
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("SimulatedEnrollmentCodeField")
+                let code = EnrollmentCode(enrollmentCode)
+                ForEach(Study.enrollable.filter(\.isLongitudinal)) { study in
+                    row(for: study, payload: code.map { StudyQRCodePayload(studyId: study.id, enrollmentCode: $0) })
+                }
+            } header: {
+                Text("Longitudinal Studies")
+            } footer: {
+                Text(rejection ?? "Enter one of the study's enrollment codes first, which its QR code would hold.")
             }
         }
     }
 
-    private func enrol(in study: Study) {
-        let payload = StudyQRCodeHandler.QRCodePayload(studyId: study.id, expires: nil, participantId: "")
-        guard let encoded = try? payload.qrCodePayload() else {
-            return
+    /// A study to choose, once there is a `payload` its code would hold.
+    private func row(for study: Study, payload: StudyQRCodePayload?) -> some View {
+        Button {
+            guard let encoded = try? payload?.qrCodePayload() else {
+                return
+            }
+            if case .rejected(let reason) = onSuccess(encoded) {
+                rejection = reason
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(study.title)
+                Text(study.id)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
-        _ = onSuccess(encoded)
+        .buttonStyle(.plain)
+        .disabled(payload == nil)
     }
 }
 #endif

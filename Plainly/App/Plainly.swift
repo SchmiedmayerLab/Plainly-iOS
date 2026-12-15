@@ -40,7 +40,7 @@ struct Plainly: App {
         launchStudy.flatMap { $0.isLongitudinal ? nil : $0 }
     }
 
-    /// The longitudinal study every launch is for, which the onboarding only takes a code to.
+    /// The longitudinal study every launch is for, which is the only one the onboarding then takes a code to.
     nonisolated static var launchLongitudinalStudy: Study? {
         launchStudy.flatMap { $0.isLongitudinal ? $0 : nil }
     }

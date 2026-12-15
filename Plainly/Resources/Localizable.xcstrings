@@ -89,16 +89,6 @@
         }
       }
     },
-    "ENROLLMENT_CODE_SUBTITLE_CODE_ONLY" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the enrollment code you received from the study team."
-          }
-        }
-      }
-    },
     "ENROLLMENT_CODE_TITLE" : {
       "localizations" : {
         "en" : {
@@ -1136,6 +1126,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You're All Set"
+          }
+        }
+      }
+    },
+    "STUDY_QR_CODE_GEN_ENROLLMENT_CODE_FOOTER" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the codes created for this study with Plainly-Firebase’s create-enrollment-codes script. How many participants it enrolls, and until when, is set when it is created, so the QR code can be printed."
           }
         }
       }

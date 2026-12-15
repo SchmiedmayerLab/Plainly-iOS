@@ -9,11 +9,10 @@
 import Foundation
 /// How the app starts, as its configuration file or the `--mode` launch argument says.
 public enum AppLaunchMode: Equatable, Sendable {
-    /// The participant joins a study at the end of the onboarding: with an enrollment code, or with the QR code of a
-    /// single-session study.
+    /// The participant joins a study at the end of the onboarding, with an enrollment code or the study's QR code.
     case join
-    /// Every launch is for one study: a single-session study opens right away, and a longitudinal one asks only for
-    /// an enrollment code to it.
+    /// Every launch is for one study: a single-session study opens right away, and a longitudinal one is joined at
+    /// the end of the onboarding, which then takes no code to any other study.
     case study(id: String)
 }
 

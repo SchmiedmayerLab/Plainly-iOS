@@ -14,8 +14,8 @@ import SwiftUI
 /// The onboarding's last step, where the participant joins a study, and which they come back to whenever they are in
 /// none.
 ///
-/// An enrollment code for a longitudinal study leads on to that study's consent and enrolls the participant; a code
-/// for a single-session study starts a session of it, like scanning the study's QR code does. A session lasts until
+/// They type an enrollment code or scan their study's QR code, and the study decides what follows: a longitudinal study
+/// leads on to its consent and enrolls the participant, and a single-session study starts a session, which lasts until
 /// the app is terminated (see ``Participation``).
 struct JoinStudyStep: View {
     @Environment(ManagedNavigationStack.Path.self) private var path
@@ -25,20 +25,15 @@ struct JoinStudyStep: View {
     @State private var input = ""
     @State private var viewState: ViewState = .idle
     @State private var isPresentingQRCodeScanner = false
-    /// The study a scanned QR code chose, which starts once the scanner is gone.
-    @State private var scannedStudy: StudyQRCodeHandler.ScanResult?
+    /// What a scanned QR code leads to, which begins once the scanner is gone.
+    @State private var scanResult: StudyQRCodeHandler.ScanResult?
     @FocusState private var isFocused: Bool
-
-    /// Whether a QR code can start a session: not when every launch is for a longitudinal study, which only a code joins.
-    private var scansQRCodes: Bool {
-        Plainly.launchLongitudinalStudy == nil
-    }
 
     var body: some View {
         PageView {
             PageHeader(
                 title: "ENROLLMENT_CODE_TITLE",
-                subtitle: scansQRCodes ? "ENROLLMENT_CODE_SUBTITLE" : "ENROLLMENT_CODE_SUBTITLE_CODE_ONLY",
+                subtitle: "ENROLLMENT_CODE_SUBTITLE",
                 image: Image(systemName: "person.badge.key.fill") // swiftlint:disable:this accessibility_label_for_image
             )
         } content: {
@@ -50,7 +45,7 @@ struct JoinStudyStep: View {
         .navigationBarBackButtonHidden(viewState == .processing)
         .qrCodeScanningSheet(
             isPresented: $isPresentingQRCodeScanner,
-            onDismiss: startScannedSession,
+            onDismiss: followScannedCode,
             onSuccess: accept(qrCode:)
         )
     }
@@ -81,7 +76,7 @@ struct JoinStudyStep: View {
                 .accessibilityIdentifier("EnrollmentCodeField")
                 .onSubmit {
                     Task {
-                        await submit()
+                        await submit(EnrollmentCode(input), for: Plainly.launchLongitudinalStudy)
                     }
                 }
         }
@@ -97,48 +92,47 @@ struct JoinStudyStep: View {
             PageActions("ENROLLMENT_CODE_SCAN_QR_CODE") {
                 isPresentingQRCodeScanner = true
             }
-        } else if scansQRCodes {
+        } else {
             PageActions(
                 primaryTitle: "ENROLLMENT_CODE_CONTINUE",
                 primaryViewState: $viewState,
                 primaryAction: {
-                    try await join()
+                    try await join(with: EnrollmentCode(input), to: Plainly.launchLongitudinalStudy)
                 },
                 secondaryTitle: "ENROLLMENT_CODE_SCAN_QR_CODE",
                 secondaryAction: {
                     isPresentingQRCodeScanner = true
                 }
             )
-            // Only joining needs a code; a QR code carries its own study.
-            .actionButtonDisabled(.primary, EnrollmentCode(input) == nil && viewState != .processing)
-        } else {
-            PageActions("ENROLLMENT_CODE_CONTINUE", viewState: $viewState) {
-                try await join()
-            }
+            // Only continuing needs a typed code; a QR code carries its own.
             .actionButtonDisabled(.primary, EnrollmentCode(input) == nil && viewState != .processing)
         }
     }
 
-    private func submit() async {
-        guard viewState != .processing, EnrollmentCode(input) != nil else {
+    /// Joins with a code that does not come from the Continue button, which keeps track of its own state.
+    private func submit(_ code: EnrollmentCode?, for study: Study?) async {
+        guard viewState != .processing, let code else {
             return
         }
         viewState = .processing
         do {
-            try await join()
+            try await join(with: code, to: study)
             viewState = .idle
         } catch {
             viewState = .error(AnyLocalizedError(error: error))
         }
     }
 
-    private func join() async throws {
-        guard let studyEnrollment, let code = EnrollmentCode(input) else {
+    /// Joins the study `code` is for.
+    ///
+    /// - parameter study: The only study the code may be for: the one a QR code names, or the one every launch is for.
+    private func join(with code: EnrollmentCode?, to study: Study?) async throws {
+        guard let studyEnrollment, let code else {
             throw StudyEnrollment.EnrollmentError.invalidCode
         }
         isFocused = false
         let lookup = try await studyEnrollment.lookUp(code)
-        if let launchStudy = Plainly.launchLongitudinalStudy, lookup.study.id != launchStudy.id {
+        if let study, lookup.study.id != study.id {
             throw StudyEnrollment.EnrollmentError.otherStudy
         }
         guard let longitudinal = lookup.study.longitudinal else {
@@ -158,11 +152,15 @@ struct JoinStudyStep: View {
     }
 
     private func accept(qrCode payload: String) -> QRCodeScanningResponse {
-        guard scannedStudy == nil else {
+        guard scanResult == nil else {
             return .stopScanning
         }
         do {
-            scannedStudy = try StudyQRCodeHandler.processQRCode(payload: payload)
+            scanResult = try StudyQRCodeHandler.processQRCode(
+                payload: payload,
+                launchStudy: Plainly.launchLongitudinalStudy,
+                canEnroll: studyEnrollment != nil
+            )
             isPresentingQRCodeScanner = false
             return .stopScanning
         } catch {
@@ -171,14 +169,21 @@ struct JoinStudyStep: View {
         }
     }
 
-    /// Starts the session a QR code chose, once its scanner is gone: starting it closes the onboarding, which must not
-    /// overlap with the scanner closing.
-    private func startScannedSession() {
-        guard let scannedStudy, interpretationModule.currentStudy == nil else {
+    /// Follows the QR code that was scanned, once its scanner is gone: starting a session closes the onboarding, and
+    /// enrolling leads to the next page, neither of which must overlap with the scanner closing.
+    private func followScannedCode() {
+        guard let scanResult else {
             return
         }
-        self.scannedStudy = nil
-        interpretationModule.currentStudy = .starting(scannedStudy.study, userInfo: scannedStudy.userInfo)
-        path.nextStep()
+        self.scanResult = nil
+        switch scanResult {
+        case let .session(study, userInfo):
+            interpretationModule.currentStudy = .starting(study, userInfo: userInfo)
+            path.nextStep()
+        case let .enrollment(study, code):
+            Task {
+                await submit(code, for: study)
+            }
+        }
     }
 }

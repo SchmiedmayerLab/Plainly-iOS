@@ -175,7 +175,8 @@ platform :ios do
         "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
         "PlainlyUITests/StudySurveyTests/testClosingTheSurveyDoesNotSkipTheTask",
         "PlainlyUITests/LongitudinalStudyTests/testEnrollConsentSurveyAndChatAcrossLaunches",
-        "PlainlyUITests/LongitudinalStudyTests/testWrapUpThanksAndItsEndStartsOver"
+        "PlainlyUITests/LongitudinalStudyTests/testWrapUpThanksAndItsEndStartsOver",
+        "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames"
       ],
       concurrent_workers: 1,
       max_concurrent_simulators: 1,

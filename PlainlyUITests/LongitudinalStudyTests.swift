@@ -11,11 +11,13 @@ import XCTest
 import XCTestExtensions
 
 
-/// Walks a participant through a longitudinal study against the Firebase emulators: joining with a code, signing the
-/// consent, answering the baseline survey, chatting, finding the chat again after a relaunch, and the study's end.
+/// Walks a participant through a longitudinal study against the Firebase emulators: joining with a code or a QR code,
+/// signing the consent, answering the baseline survey, chatting, finding the chat again after a relaunch, and the
+/// study's end.
 @MainActor
 final class LongitudinalStudyTests: XCTestCase, Sendable {
     private static let studyId = "edu.stanford.plainly.longitudinalDemo"
+    private static let otherStudyId = "edu.stanford.plainly.dailyCheckInDemo"
     private static let userMessage = "What does my latest lab result mean?"
 
     private static var firestoreDocuments: String {
@@ -28,7 +30,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
     }
 
     /// Creates a single-use code in the Firestore emulator, which accepts any write from its owner token.
-    private static func createEnrollmentCode(participantId: String) async throws -> String {
+    private static func createEnrollmentCode(participantId: String, to studyId: String = studyId) async throws -> String {
         let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
         let code = String((0..<8).compactMap { _ in alphabet.randomElement() })
         let url = try XCTUnwrap(URL(string: "\(firestoreDocuments)/enrollmentCodes?documentId=\(code)"))
@@ -154,8 +156,53 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         XCTAssertTrue(app.buttons["Learn More"].waitForExistence(timeout: 30), "The app did not start over once the wrap-up was over.")
     }
 
+    /// A longitudinal study's QR code holds an enrollment code and the study it is for: the code is checked like a typed
+    /// one, against that study, whose consent then leads to its own home.
+    func testQRCodeEnrollsInTheStudyItNames() async throws {
+        let code = try await Self.createEnrollmentCode(participantId: "ui-test-qr", to: Self.otherStudyId)
+        let app = launchToJoiningAStudy()
+
+        // A code for another study than the QR code names is refused, without using it up.
+        try scanQRCode(of: Self.studyId, holding: code, in: app)
+        let refusal = app.alerts.firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 15), "The code of another study was not refused.")
+        XCTAssertTrue(refusal.staticTexts.containing(NSPredicate(format: "label CONTAINS 'different study'")).firstMatch.exists)
+        refusal.buttons.firstMatch.tap()
+        XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
+
+        try scanQRCode(of: Self.otherStudyId, holding: code, in: app)
+        try signConsent(in: app)
+        XCTAssertTrue(app.navigationBars["Daily Check-In Demo"].waitForExistence(timeout: 20), "The QR code's study did not open.")
+        XCTAssertTrue(app.buttons["Survey-daily-0"].waitForExistence(timeout: 10), "The study's own survey is missing.")
+        XCTAssertFalse(app.buttons["Survey-baseline-0"].exists, "Another study's survey shows.")
+    }
+
+    /// Chooses the study where the scanner would be, with the enrollment code its QR code holds.
+    private func scanQRCode(of studyId: String, holding code: String, in app: XCUIApplication) throws {
+        app.buttons["Scan QR Code"].tap()
+        XCTAssertTrue(app.navigationBars["Choose a Study"].waitForExistence(timeout: 5))
+        let codeField = app.textFields["SimulatedEnrollmentCodeField"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+        try codeField.enter(value: code)
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", studyId)).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Choose a Study"].waitForNonExistence(timeout: 5), "Choosing a study did not close the list.")
+    }
+
     /// Launches from a clean slate and enrolls with `code`: the onboarding, the code, and the study's consent.
     private func enrollFromAFreshStart(with code: String) throws -> XCUIApplication {
+        let app = launchToJoiningAStudy()
+        let codeField = app.textFields["EnrollmentCodeField"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+        try codeField.enter(value: code.lowercased(), options: [.disableKeyboardDismiss])
+        app.buttons["Continue"].tap()
+
+        // The code decides the mode: this one belongs to a longitudinal study, so its consent comes next.
+        try signConsent(in: app)
+        return app
+    }
+
+    /// Launches from a clean slate and goes through the onboarding up to its last step.
+    private func launchToJoiningAStudy() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--resetPreferences", "--showOnboarding", "--mode", "study", "--useFirebaseEmulator", "--resetFirebaseAccount",
@@ -168,15 +215,7 @@ final class LongitudinalStudyTests: XCTestCase, Sendable {
         XCTAssertTrue(app.buttons["I Agree"].waitForExistence(timeout: 5))
         app.buttons["I Agree"].tap()
         completeHealthRecordsStep(in: app)
-
-        // The code decides the mode: this one belongs to a longitudinal study, so its consent comes next.
         XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
-        let codeField = app.textFields["EnrollmentCodeField"]
-        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
-        try codeField.enter(value: code.lowercased(), options: [.disableKeyboardDismiss])
-        app.buttons["Continue"].tap()
-
-        try signConsent(in: app)
         return app
     }
 
