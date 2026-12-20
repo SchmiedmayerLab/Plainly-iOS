@@ -32,6 +32,7 @@ report.junit
 report.html
 Plainly.xcresult
 Plainly-Firebase-E2E.xcresult
+Plainly-Firebase-E2E-iPad.xcresult
 fastlane/screenshots/screenshots.html
 
 # Logs

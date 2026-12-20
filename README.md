@@ -68,7 +68,9 @@ A single session, joined with a QR code or a code for a single-session study, la
 
 ### Screenshots
 
-The App Store pictures come from `fastlane screenshots`, which walks the welcome, the research disclaimer and the study home on an iPhone and an iPad and checks sizes and count; a production deployment takes them again from the build it ships. The README pictures start at the disclaimer and add the questionnaire, the task instructions, the chat with the Firebase emulator answering, and a voice conversation played by the demo, framed through [RocketSim](https://www.rocketsim.app) in light and dark appearance:
+Production deployments upload the App Store images in `fastlane/screenshots` with fastlane deliver. To refresh them locally, run `fastlane screenshots` with RocketSim running. The lane captures the welcome, research disclaimer, and study home on iPhone 18 Pro Max, iPad Pro, and both iPhone Duo displays.
+
+The README pictures start at the disclaimer and add the questionnaire, the task instructions, the chat with the Firebase emulator answering, and a voice conversation played by the demo, framed through [RocketSim](https://www.rocketsim.app) in light and dark appearance:
 
 ```bash
 scripts/readme-screenshots.sh
@@ -82,7 +84,7 @@ The Firebase emulator UI test exercises anonymous authentication, streaming chat
 scripts/run-firebase-e2e.sh
 ```
 
-The script initializes the `Plainly-Firebase` submodule, starts the local emulators with a deterministic OpenAI-compatible response, and runs only the dedicated end-to-end UI test.
+The script initializes the `Plainly-Firebase` submodule, starts the local emulators with a deterministic OpenAI-compatible response, and runs only the dedicated end-to-end UI tests: on an iPhone 18 Pro, and on an iPad Pro 13-inch (M5) for the tests that need a wide or rotating window.
 
 To run the app itself against the emulator, launch it with `--useFirebaseEmulator`.
 Point the emulator at a real gateway by putting that key in `Plainly-Firebase/functions/.secret.local`, and — since a development key is rarely entitled to every model a deployment uses — pass `--llmModel <identifier>` to request one it can reach instead of the one the study pins.

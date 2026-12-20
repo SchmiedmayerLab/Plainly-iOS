@@ -21,7 +21,7 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 [bundle exec] fastlane ios screenshots
 ```
 
-Screenshots
+Capture the App Store screenshots
 
 ### ios firebase_uitest
 

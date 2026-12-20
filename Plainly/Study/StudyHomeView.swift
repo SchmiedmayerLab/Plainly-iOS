@@ -27,6 +27,7 @@ struct StudyHomeView: View {
     @Environment(PendingReportStore.self) private var pendingReports: PendingReportStore?
     @Environment(Screening.self) private var screening
     @Environment(Participation.self) private var participation
+    @Environment(\.readableColumnWidth) private var readableColumnWidth
     @WaitingState private var waitingState
     
     @State private var isPresentingQuestionnaire = false
@@ -147,19 +148,26 @@ struct StudyHomeView: View {
         if let stoppedOutcome {
             ScreeningStopView(outcome: stoppedOutcome, urgentCare: fhirInterpretationModule.currentStudy?.study.urgentCare)
         } else {
-            VStack {
-                Spacer()
-                studyLogo
-                studyInformation
-                Spacer()
-                pendingReportsView
-                    .padding(.horizontal, 32)
-                recordsStartDateView
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack {
+                        Spacer()
+                        studyLogo
+                        studyInformation
+                        Spacer()
+                        pendingReportsView
+                            .padding(.horizontal, 32)
+                        recordsStartDateView
+                    }
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: .infinity)
             // The same floating action the onboarding and the questionnaire end in, so it sits where theirs do.
             .floatingActions {
                 primaryAction
+                    .frame(maxWidth: readableColumnWidth)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
@@ -188,6 +196,7 @@ struct StudyHomeView: View {
             studyTitle
             studyDescription
         }
+        .frame(maxWidth: readableColumnWidth)
         .padding(.top, 48)
     }
 
