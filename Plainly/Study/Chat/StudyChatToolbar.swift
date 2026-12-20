@@ -11,26 +11,38 @@ import SwiftUI
 
 struct StudyChatToolbar: ToolbarContent {
     var model: StudyChatViewModel
+    let showsInstructionColumn: Bool
     let onDismiss: @MainActor () -> Void
 
     private var enableContinueAction: Bool {
         model.shouldEnableContinueToNextTaskAction
     }
 
+    private var nextPlacement: ToolbarItemPlacement {
+        #if canImport(SwiftUI, _version: 8.0)
+        if #available(iOS 27, *) {
+            return .topBarPinnedTrailing
+        }
+        #endif
+        return .primaryAction
+    }
+
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             dismissButton
         }
-        if model.study.defaultExplanationLevel != nil {
-            ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if model.study.defaultExplanationLevel != nil {
                 explanationLevelButton
             }
-        }
-        ToolbarItem(placement: .primaryAction) {
             viewInstructionsButton
         }
-        ToolbarItem(placement: .primaryAction) {
-            continueButton
+        if model.navigationState != .completed {
+            ToolbarItem(placement: nextPlacement) {
+                continueButton
+                    .buttonStyle(.borderedProminent)
+                    .tint(.accentColor)
+            }
         }
     }
 
@@ -39,8 +51,7 @@ struct StudyChatToolbar: ToolbarContent {
         Button {
             model.isDismissDialogPresented = true
         } label: {
-            Image(systemName: "xmark")
-                .accessibilityLabel("Dismiss")
+            Label("Dismiss", systemImage: "xmark")
         }
         .disabled(model.isProcessing)
         .confirmationDialog(
@@ -59,40 +70,34 @@ struct StudyChatToolbar: ToolbarContent {
 
     private var explanationLevelButton: some View {
         Button {
-            model.presentedSheet = .explanationLevel
+            model.presentedSheet = .explanationLevel(keepingInstructions: showsInstructionColumn)
         } label: {
-            Image(systemName: "slider.horizontal.3")
-                .accessibilityLabel("Explanation Detail")
+            Label("Explanation Detail", systemImage: "slider.horizontal.3")
         }
     }
 
     private var viewInstructionsButton: some View {
         Button {
-            model.presentedSheet = .instructions
+            model.presentedSheet = showsInstructionColumn ? nil : .instructions
         } label: {
-            Image(systemName: "info.circle")
-                .accessibilityLabel("View Instructions")
+            if showsInstructionColumn {
+                Label("Hide Instructions", systemImage: "info.circle.fill")
+            } else {
+                Label("View Instructions", systemImage: "info.circle")
+            }
         }
-        .disabled(model.isTaskIntructionButtonDisabled)
+        .accessibilityIdentifier(showsInstructionColumn ? "CloseTaskInstructions" : "ViewTaskInstructions")
+        .accessibilityAddTraits(showsInstructionColumn ? .isSelected : [])
+        .disabled(!showsInstructionColumn && model.isTaskIntructionButtonDisabled)
     }
 
-    @ViewBuilder private var continueButton: some View {
-        let button = Button {
+    private var continueButton: some View {
+        Button {
             model.advance()
         } label: {
             Label("Next Task", systemImage: "arrow.forward.circle")
                 .accessibilityLabel("Next Task")
-                .pulsate(enableContinueAction)
         }
         .disabled(!enableContinueAction)
-        if model.navigationState != .completed {
-            if #available(iOS 26.0, *) {
-                button
-                    .if(enableContinueAction) { $0.buttonStyle(.glassProminent) }
-                    .animation(.interactiveSpring, value: !enableContinueAction)
-            } else {
-                button
-            }
-        }
     }
 }

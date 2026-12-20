@@ -135,7 +135,7 @@ final class FirebaseEndToEndTests: XCTestCase, Sendable {
         XCTAssertTrue(notice.waitForExistence(timeout: 30), "The flagged answer shows without a notice.")
         XCTAssertTrue(app.staticTexts[expectedResponse].exists, "The flagged answer disappeared.")
         XCTAssertFalse(app.staticTexts["ChatSafetySupportTitle"].exists, "Nothing here calls for immediate help.")
-        keepScreenshot(of: app, named: "Medical Advice Notice")
+        attachScreen(for: app.windows.firstMatch, named: "Medical Advice Notice")
 
         app.buttons["Dismiss Notice"].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
@@ -155,7 +155,7 @@ final class FirebaseEndToEndTests: XCTestCase, Sendable {
 
         XCTAssertTrue(notice.waitForExistence(timeout: 30), "A message nobody could check went by without a notice.")
         XCTAssertTrue(app.buttons["ChatSafetyHelpButton"].exists)
-        keepScreenshot(of: app, named: "Unchecked Notice")
+        attachScreen(for: app.windows.firstMatch, named: "Unchecked Notice")
     }
 
     private func assertChatError(in app: XCUIApplication) {

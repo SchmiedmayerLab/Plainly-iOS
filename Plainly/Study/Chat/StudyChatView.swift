@@ -17,6 +17,7 @@ import SwiftUI
 struct StudyChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ChatSafety.self) private var chatSafety
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     @State private var model: StudyChatViewModel
     @State private var responseGenerationTask: Task<Void, Never>?
@@ -27,6 +28,23 @@ struct StudyChatView: View {
     /// Only what the participant actually sent counts: the internal opening input is not a message they wrote.
     private var userMessageCount: Int {
         model.llmSession.context.count(where: \.isParticipantInput)
+    }
+
+    private var showsInstructionColumn: Bool {
+        horizontalSizeClass == .regular && !model.usesVoice
+            && (model.presentedSheet == .instructions || model.presentedSheet == .explanationLevel(keepingInstructions: true))
+    }
+
+    private var modalSheet: Binding<StudyChatViewModel.PresentedSheet?> {
+        Binding {
+            showsInstructionColumn && model.presentedSheet == .instructions ? nil : model.presentedSheet
+        } set: { sheet in
+            if sheet == nil, model.presentedSheet == .explanationLevel(keepingInstructions: true) {
+                model.presentedSheet = .instructions
+            } else if !showsInstructionColumn || model.presentedSheet != .instructions {
+                model.presentedSheet = sheet
+            }
+        }
     }
 
     var body: some View {
@@ -41,12 +59,13 @@ struct StudyChatView: View {
                 .toolbar {
                     StudyChatToolbar(
                         model: model,
+                        showsInstructionColumn: showsInstructionColumn,
                         onDismiss: {
                             model.handleDismiss(dismiss: dismiss)
                         }
                     )
                 }
-                .sheet(item: $model.presentedSheet) { sheet in
+                .sheet(item: modalSheet) { sheet in
                     switch sheet {
                     case .instructions:
                         taskInstructionSheet()
@@ -109,12 +128,22 @@ struct StudyChatView: View {
         }
     }
     
-    /// Tasks, instructions, surveys, and the toolbar are the same in both modes; only how the participant converses differs.
     @ViewBuilder private var conversationView: some View {
         if model.usesVoice {
             StudyVoiceView(model: model)
         } else {
-            chatView
+            GeometryReader { geometry in
+                HStack(spacing: 0) {
+                    chatView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if showsInstructionColumn {
+                        let column = instructionColumn(in: geometry)
+                        taskInstructionSheet(isColumn: true)
+                            .frame(width: column.width)
+                            .padding(.leading, column.gap)
+                    }
+                }
+            }
         }
     }
 
@@ -186,10 +215,25 @@ struct StudyChatView: View {
         }
     }
 
+    private func instructionColumn(in geometry: GeometryProxy) -> (width: CGFloat, gap: CGFloat) {
+        #if canImport(SwiftUI, _version: 8.1)
+        if #available(iOS 27.1, *) {
+            let divisions = geometry.reservedRegions(kind: .division, layoutDirectionBehavior: .mirrors)
+            if let fold = divisions.first(where: { $0.frame.height > $0.frame.width })?.frame {
+                let trailing = geometry.size.width - fold.maxX
+                if min(fold.minX, trailing) >= 240 {
+                    return (trailing, fold.width)
+                }
+            }
+        }
+        #endif
+        return (min(340, geometry.size.width * 0.42), 0)
+    }
+
     @ViewBuilder
-    private func taskInstructionSheet() -> some View {
+    private func taskInstructionSheet(isColumn: Bool = false) -> some View {
         if let task = model.currentTask, let taskIdx = model.userDisplayableCurrentTaskIdx {
-            TaskInstructionView(task: task, userDisplayableCurrentTaskIdx: taskIdx) {
+            TaskInstructionView(task: task, userDisplayableCurrentTaskIdx: taskIdx, isColumn: isColumn) {
                 model.presentedSheet = nil
             }
         }

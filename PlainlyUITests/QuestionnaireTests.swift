@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import UIKit
 import XCTest
 import XCTestExtensions
 
@@ -26,6 +27,52 @@ final class QuestionnaireTests: XCTestCase, Sendable {
         app.terminate()
         app.launch()
         assertQuestionnaireLoads(in: app)
+    }
+
+    func testSpineAIQuestionnairePreservesWindowOrientation() {
+        let app = makeApp()
+        app.launch()
+        let window = app.windows.firstMatch
+        XCTAssertTrue(app.buttons["Start Questionnaire"].waitForExistence(timeout: 15))
+        let initial = window.frame
+        XCTAssertFalse(initial.isEmpty)
+        let isWide = initial.width > initial.height
+        XCTContext.runActivity(named: "Open questionnaire in \(isWide ? "wide" : "portrait or square") window \(initial.size)") { _ in
+            assertQuestionnaireLoads(in: app)
+            let presented = window.frame
+            XCTAssertFalse(presented.isEmpty)
+            XCTAssertEqual(presented.width > presented.height, isWide, "Window changed from \(initial) to \(presented).")
+            attachScreen(for: window, named: "Questionnaire")
+        }
+    }
+
+    func testSpineAIQuestionnaireOpensAfterDeviceRotation() throws {
+        try XCTSkipUnless(
+            UIDevice.current.userInterfaceIdiom == .pad,
+            "Plainly is portrait-only on iPhone. The window-orientation test covers an iPhone Duo in its current pose."
+        )
+        let app = makeApp()
+        let previousOrientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in
+            XCUIDevice.shared.orientation = previousOrientation
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let window = app.windows.firstMatch
+        XCTAssertTrue(app.buttons["Start Questionnaire"].waitForExistence(timeout: 15))
+        XCTAssertTrue(
+            waitUntil(timeout: 10) { window.frame.height > window.frame.width },
+            "Expected a portrait window before rotation: \(window.frame)"
+        )
+        let portrait = window.frame
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(timeout: 10) {
+            let landscape = window.frame
+            return landscape.width > landscape.height && landscape.width > portrait.width && landscape.height < portrait.height
+        }, "Expected rotation to change the window bounds from \(portrait) to landscape: \(window.frame)")
+        assertQuestionnaireLoads(in: app)
+        XCTAssertGreaterThan(window.frame.width, window.frame.height)
+        attachScreen(for: window, named: "Questionnaire after device rotation")
     }
 
     private func makeApp() -> XCUIApplication {
