@@ -25,6 +25,7 @@ struct StudyHomeView: View {
     @Environment(FirebaseUpload.self) private var uploader: FirebaseUpload?
     @Environment(PendingReportStore.self) private var pendingReports: PendingReportStore?
     @Environment(Screening.self) private var screening
+    @Environment(\.readableColumnWidth) private var readableColumnWidth
     @WaitingState private var waitingState
     
     @State private var isPresentingQuestionnaire = false
@@ -167,7 +168,7 @@ struct StudyHomeView: View {
             // The same floating action the onboarding and the questionnaire end in, so it sits where theirs do.
             .floatingActions {
                 primaryAction
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: readableColumnWidth)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -197,7 +198,7 @@ struct StudyHomeView: View {
             studyTitle
             studyDescription
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: readableColumnWidth)
         .padding(.top, 48)
     }
 

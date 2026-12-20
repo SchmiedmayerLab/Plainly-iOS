@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import UIKit
 import XCTest
 import XCTestExtensions
 
@@ -46,10 +47,9 @@ final class QuestionnaireTests: XCTestCase, Sendable {
     }
 
     func testSpineAIQuestionnaireOpensAfterDeviceRotation() throws {
-        let screens = XCUIScreen.screens.count
         try XCTSkipUnless(
-            screens == 1,
-            "XCTest reports \(screens) displays. The window-orientation test covers the active display in its current pose."
+            UIDevice.current.userInterfaceIdiom == .pad,
+            "Plainly is portrait-only on iPhone. The window-orientation test covers an iPhone Duo in its current pose."
         )
         let app = makeApp()
         let previousOrientation = XCUIDevice.shared.orientation

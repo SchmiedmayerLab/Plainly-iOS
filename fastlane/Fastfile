@@ -232,36 +232,57 @@ platform :ios do
 
   desc "Run the Firebase emulator end-to-end UI test"
   lane :firebase_uitest do
-    result_bundle_path = File.expand_path("../Plainly-Firebase-E2E.xcresult", __dir__)
-    FileUtils.rm_rf(result_bundle_path)
+    # The instructions only sit beside the chat in a regular-width window, and only an iPad rotates the app.
+    instruction_column_test = "PlainlyUITests/ExplanationLevelUITests/testClosingExplanationDetailKeepsTaskInstructionsAndDraft"
+    runs = [
+      {
+        result_bundle: "Plainly-Firebase-E2E.xcresult",
+        devices: ["iPhone 18 Pro"],
+        only_testing: [
+          "PlainlyUITests/FirebaseEndToEndTests/testChatAndReportUploadThroughFirebaseEmulators",
+          "PlainlyUITests/FirebaseEndToEndTests/testResponsesFunctionCallRoundTripThroughFirebaseEmulators",
+          "PlainlyUITests/FirebaseEndToEndTests/testChatFallsBackWhenResponseStreamingIsUnsupported",
+          "PlainlyUITests/FirebaseEndToEndTests/testChatErrorThroughFirebaseEmulators",
+          "PlainlyUITests/FirebaseEndToEndTests/testChatErrorAfterStreamStartsThroughFirebaseEmulators",
+          "PlainlyUITests/FirebaseEndToEndTests/testFailedReportUploadIsRetainedAndRetried",
+          "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
+          "PlainlyUITests/StudySurveyTests",
+          "PlainlyUITests/ExplanationLevelUITests"
+        ],
+        skip_testing: [instruction_column_test]
+      },
+      {
+        result_bundle: "Plainly-Firebase-E2E-iPad.xcresult",
+        devices: ["iPad Pro 13-inch (M5)"],
+        only_testing: [
+          instruction_column_test,
+          "PlainlyUITests/QuestionnaireTests/testSpineAIQuestionnaireOpensAfterDeviceRotation"
+        ],
+        test_without_building: true
+      }
+    ]
 
-    run_tests(
-      scheme: APP_CONFIG[:scheme],
-      testplan: "Plainly Firebase End-to-End",
-      configuration: "Release",
-      derived_data_path: ".derivedData/firebase-e2e",
-      devices: ["iPhone 18 Pro"],
-      only_testing: [
-        "PlainlyUITests/FirebaseEndToEndTests/testChatAndReportUploadThroughFirebaseEmulators",
-        "PlainlyUITests/FirebaseEndToEndTests/testResponsesFunctionCallRoundTripThroughFirebaseEmulators",
-        "PlainlyUITests/FirebaseEndToEndTests/testChatFallsBackWhenResponseStreamingIsUnsupported",
-        "PlainlyUITests/FirebaseEndToEndTests/testChatErrorThroughFirebaseEmulators",
-        "PlainlyUITests/FirebaseEndToEndTests/testChatErrorAfterStreamStartsThroughFirebaseEmulators",
-        "PlainlyUITests/FirebaseEndToEndTests/testFailedReportUploadIsRetainedAndRetried",
-        "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
-        "PlainlyUITests/StudySurveyTests",
-        "PlainlyUITests/ExplanationLevelUITests"
-      ],
-      concurrent_workers: 1,
-      max_concurrent_simulators: 1,
-      result_bundle: true,
-      result_bundle_path: result_bundle_path,
-      output_directory: ".",
-      xcargs: [
-        "-skipPackagePluginValidation",
-        "-skipMacroValidation"
-      ]
-    )
+    runs.each do |run|
+      result_bundle_path = File.expand_path("../#{run.delete(:result_bundle)}", __dir__)
+      FileUtils.rm_rf(result_bundle_path)
+
+      run_tests(
+        scheme: APP_CONFIG[:scheme],
+        testplan: "Plainly Firebase End-to-End",
+        configuration: "Release",
+        derived_data_path: ".derivedData/firebase-e2e",
+        concurrent_workers: 1,
+        max_concurrent_simulators: 1,
+        result_bundle: true,
+        result_bundle_path: result_bundle_path,
+        output_directory: ".",
+        xcargs: [
+          "-skipPackagePluginValidation",
+          "-skipMacroValidation"
+        ],
+        **run
+      )
+    end
   end
 
   desc "Archive app"

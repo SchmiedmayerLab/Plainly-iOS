@@ -81,7 +81,7 @@ The Firebase emulator UI test exercises anonymous authentication, streaming chat
 scripts/run-firebase-e2e.sh
 ```
 
-The script initializes the `Plainly-Firebase` submodule, starts the local emulators with a deterministic OpenAI-compatible response, and runs only the dedicated end-to-end UI test.
+The script initializes the `Plainly-Firebase` submodule, starts the local emulators with a deterministic OpenAI-compatible response, and runs only the dedicated end-to-end UI tests: on an iPhone 18 Pro, and on an iPad Pro 13-inch (M5) for the tests that need a wide or rotating window.
 
 To run the app itself against the emulator, launch it with `--useFirebaseEmulator`.
 Point the emulator at a real gateway by putting that key in `Plainly-Firebase/functions/.secret.local`, and — since a development key is rarely entitled to every model a deployment uses — pass `--llmModel <identifier>` to request one it can reach instead of the one the study pins.
