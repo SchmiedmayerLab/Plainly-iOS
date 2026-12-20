@@ -17,6 +17,26 @@ class OnboardingTests: XCTestCase, Sendable {
         try await super.setUp()
         continueAfterFailure = false
     }
+
+    func testOnboardingActionsReachStudyHomeWithSyntheticRecords() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--showOnboarding", "--mode", "test", "--disableFirebase", "--disableHealthRecords"]
+        app.launch()
+        for (title, action) in [("Plainly", "Learn More"), ("Disclaimer", "I Agree")] {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+            let button = app.buttons[action]
+            XCTAssertTrue(button.isHittable)
+            attachScreen(for: app.windows.firstMatch, named: title)
+            button.tap()
+        }
+        if app.staticTexts["Health Records Access"].waitForExistence(timeout: 5) {
+            let proceed = app.buttons["Continue"]
+            XCTAssertTrue(proceed.isHittable)
+            proceed.tap()
+        }
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Health records since:'"))
+            .firstMatch.waitForExistence(timeout: 15))
+    }
     
     
     /// Onboarding goes straight from the disclaimer to health records: inference is configured by the

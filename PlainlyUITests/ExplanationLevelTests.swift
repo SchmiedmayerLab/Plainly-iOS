@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import UIKit
 import XCTest
 
 
@@ -23,22 +24,8 @@ final class ExplanationLevelUITests: XCTestCase {
     }
 
     func testTheStudyThatMeasuresComprehensionOffersTheControl() throws {
-        let app = launchApp(study: "edu.stanford.plainly.spineAI")
-        openChat(in: app)
-        let control = app.buttons["Explanation Detail"]
-        XCTAssertTrue(control.waitForExistence(timeout: 10), "SpineAI did not offer the explanation control.")
-        control.tap()
-
-        // Off until the participant opts in, so the levels stay out of sight until the toggle is on.
-        let toggle = app.switches["Set the level of detail"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "The sheet opened without the opt-in toggle.")
-        XCTAssertFalse(app.buttons["Balanced"].exists, "The levels showed before the participant opted in.")
-        // SwiftUI nests the switch inside the labelled row; a tap on the row's text does not flip it.
-        if toggle.switches.firstMatch.exists {
-            toggle.switches.firstMatch.tap()
-        } else {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        }
+        let app = launchApp(study: "edu.stanford.plainly.spineAI", contentSize: .large)
+        openLevelPicker(in: app)
 
         // The study pre-selects a level, so opting in lands on a choice rather than on nothing.
         let balanced = app.buttons["Balanced"]
@@ -47,8 +34,64 @@ final class ExplanationLevelUITests: XCTestCase {
         app.buttons["Detailed"].tap()
         XCTAssertTrue(app.buttons["Detailed"].isSelected, "Choosing a level did not take effect.")
 
-        app.buttons["ExplanationLevelConfirm"].tap()
-        XCTAssertTrue(control.waitForExistence(timeout: 5), "Closing the sheet left the chat behind.")
+        confirmLevel(in: app)
+    }
+
+    func testClosingExplanationDetailKeepsTaskInstructionsAndDraft() throws {
+        let app = launchApp(study: "edu.stanford.plainly.spineAI")
+        try XCTSkipUnless(app.windows.firstMatch.horizontalSizeClass == .regular, "The instructions pane needs a regular-width window.")
+        openChat(in: app)
+
+        let draft = "I would like to ask about the report."
+        let message = app.textFields["Message Input Textfield"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        message.tap()
+        message.typeText(draft)
+        tapToolbarButton("View Instructions", in: app)
+        let hide = app.buttons["CloseTaskInstructions"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        tapToolbarButton("Explanation Detail", in: app)
+        XCTAssertTrue(app.switches["Set the level of detail"].waitForExistence(timeout: 5))
+        confirmLevel(in: app)
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        attachScreen(for: app.windows.firstMatch, named: "Task instructions after Explanation Detail")
+        XCTAssertEqual(hide.label, "Hide Instructions")
+        XCTAssertTrue(message.isHittable)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Ask SpineAI to explain")).firstMatch.exists)
+        XCTAssertEqual(message.value as? String, draft)
+        XCTAssertTrue(app.buttons["Send Message"].isEnabled)
+    }
+
+    func testExplanationMenuAtLargestAccessibilitySize() {
+        let app = launchApp(study: "edu.stanford.plainly.spineAI", contentSize: .accessibilityExtraExtraExtraLarge)
+        openLevelPicker(in: app)
+        let scroll = app.scrollViews.containing(.switch, identifier: "Set the level of detail").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        let picker = scroll.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR value == %@", "Explanation Detail", "Balanced")).firstMatch
+        for _ in 0..<5 where !picker.isHittable {
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(picker.isHittable)
+        picker.tap()
+        let detailed = app.buttons["Detailed"]
+        XCTAssertTrue(detailed.waitForExistence(timeout: 5))
+        XCTAssertTrue(detailed.isHittable)
+        detailed.tap()
+        attachScreen(for: app.windows.firstMatch, named: "Explanation detail at the largest text size")
+        let explainer = app.staticTexts["The clinical terms and the numbers behind them."]
+        XCTAssertTrue(explainer.waitForExistence(timeout: 5))
+        let viewport = scroll.frame.intersection(app.frame)
+        let initialFrame = explainer.frame
+        if initialFrame.maxY > viewport.maxY {
+            let introduction = app.staticTexts["Off, answers follow the study's own style. On, you choose how much detail they carry."]
+            let start = introduction.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            let end = start.withOffset(CGVector(dx: 0, dy: viewport.maxY - initialFrame.maxY - 32))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(explainer.isHittable)
+        XCTAssertTrue(viewport.contains(explainer.frame), "Explanation moved from \(initialFrame) to \(explainer.frame) in \(viewport).")
+        attachScreen(for: app.windows.firstMatch, named: "Detailed explanation after scrolling")
+        confirmLevel(in: app)
     }
 
     func testAStudyWithoutTheSettingDoesNotShowTheControl() throws {
@@ -64,7 +107,7 @@ final class ExplanationLevelUITests: XCTestCase {
         )
     }
 
-    private func launchApp(study: String) -> XCUIApplication {
+    private func launchApp(study: String, contentSize: UIContentSizeCategory = .large) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--resetPreferences",
@@ -75,7 +118,9 @@ final class ExplanationLevelUITests: XCTestCase {
             "--useFirebaseEmulator",
             "--disableHealthRecords",
             "--firebaseMockScenario",
-            "incrementalResponseState"
+            "incrementalResponseState",
+            "-UIPreferredContentSizeCategoryName",
+            contentSize.rawValue
         ]
         app.launch()
         return app
@@ -85,5 +130,43 @@ final class ExplanationLevelUITests: XCTestCase {
         let startSession = app.buttons["Start Session"]
         XCTAssertTrue(startSession.waitForExistence(timeout: 15), "The study did not offer to start a session.", line: line)
         startSession.tap()
+        let closeInstructions = app.buttons["CloseTaskInstructions"]
+        if closeInstructions.waitForExistence(timeout: 5) {
+            closeInstructions.tap()
+            XCTAssertTrue(closeInstructions.waitForNonExistence(timeout: 5), line: line)
+        }
+    }
+
+    private func openLevelPicker(in app: XCUIApplication) {
+        openChat(in: app)
+        tapToolbarButton("Explanation Detail", in: app)
+        let toggle = app.switches["Set the level of detail"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Balanced"].exists)
+        if toggle.switches.firstMatch.exists {
+            toggle.switches.firstMatch.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+    }
+
+
+    private func tapToolbarButton(_ label: String, in app: XCUIApplication) {
+        let control = app.buttons[label]
+        if !control.waitForExistence(timeout: 5) || !control.isHittable {
+            let overflow = app.buttons["More"]
+            XCTAssertTrue(overflow.waitForExistence(timeout: 5))
+            overflow.tap()
+        }
+        XCTAssertTrue(control.waitForExistence(timeout: 5))
+        XCTAssertTrue(control.isHittable)
+        control.tap()
+    }
+
+    private func confirmLevel(in app: XCUIApplication) {
+        let confirm = app.buttons["ExplanationLevelConfirm"]
+        XCTAssertTrue(confirm.isHittable)
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
     }
 }
