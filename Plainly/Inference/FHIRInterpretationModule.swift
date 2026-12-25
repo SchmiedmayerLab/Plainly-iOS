@@ -47,6 +47,14 @@ final class FHIRInterpretationModule: Module, EnvironmentAccessible, @unchecked 
         multipleResourceInterpreter.llmSession.context.contains(where: \.isParticipantInput)
     }
 
+    /// The end of the conversation as the participant sees it, which the safety check understands a message by.
+    @MainActor var recentMessages: [ChatFunctionRequest.Message] {
+        multipleResourceInterpreter.llmSession.context
+            .filter { $0.complete && !$0.content.isEmpty && ($0.isParticipantInput || $0.role == .assistant) }
+            .suffix(10)
+            .map { .init(id: $0.id, role: $0.role == .assistant ? .assistant : .user, content: $0.content) }
+    }
+
     @ObservationIgnored private var schemaUpdateTask: Task<Void, Never>?
     @ObservationIgnored private var schemaUpdateGeneration = 0
     @ObservationIgnored @MainActor private var appliedSchemaInputs: SchemaInputs?

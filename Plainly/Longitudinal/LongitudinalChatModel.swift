@@ -32,6 +32,7 @@ final class LongitudinalChatModel {
     let chatId: ChatSummary.ID
     let data: ParticipantStudyData
     private let interpretationModule: FHIRInterpretationModule
+    private let chatSafety: ChatSafety
 
     private(set) var loadState: LoadState = .loading
     /// What the server holds of this chat, in order.
@@ -46,6 +47,11 @@ final class LongitudinalChatModel {
         return llmSession
     }
 
+    /// Whether nothing has been written in this chat, so the participant opened it to start writing.
+    var isNew: Bool {
+        !exists
+    }
+
     /// How many conversations the interpretation module has started, which tells the chat its session was replaced.
     var conversationGeneration: Int {
         interpretationModule.conversationGeneration
@@ -53,6 +59,11 @@ final class LongitudinalChatModel {
 
     var title: String? {
         data.chats.first { $0.id == chatId }?.title
+    }
+
+    /// What the server has flagged this chat for, now or at an earlier time.
+    var flaggedCategories: Set<ChatSafetyCategory> {
+        data.flaggedChats[chatId] ?? []
     }
 
     var isProcessing: Bool {
@@ -78,11 +89,17 @@ final class LongitudinalChatModel {
     }
 
     /// - parameter chatId: The chat to pick up again, or `nil` for a new one.
-    init(chatId: ChatSummary.ID?, data: ParticipantStudyData, interpretationModule: FHIRInterpretationModule) {
+    init(
+        chatId: ChatSummary.ID?,
+        data: ParticipantStudyData,
+        interpretationModule: FHIRInterpretationModule,
+        chatSafety: ChatSafety
+    ) {
         self.chatId = chatId ?? UUID().uuidString
         self.exists = chatId != nil
         self.data = data
         self.interpretationModule = interpretationModule
+        self.chatSafety = chatSafety
     }
 
     /// Starts the chat's conversation and fills it with the messages the server holds.
@@ -92,6 +109,7 @@ final class LongitudinalChatModel {
     func load() async {
         loadState = .loading
         interpretationModule.startNewConversation()
+        chatSafety.open(chatId: chatId)
         if exists {
             do {
                 storedMessages = try await data.messages(ofChat: chatId)
@@ -107,6 +125,11 @@ final class LongitudinalChatModel {
         }
         restore()
         loadState = .ready
+    }
+
+    /// Offers the participant again what the server has flagged the chat for.
+    func restoreSafetyNotices() {
+        chatSafety.restore(flaggedCategories, inChat: chatId)
     }
 
     /// Puts the stored messages back into the session, after the interpretation module replaced it.

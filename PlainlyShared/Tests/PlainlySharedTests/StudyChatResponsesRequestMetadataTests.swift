@@ -40,6 +40,19 @@ struct StudyChatResponsesRequestMetadataTests {
         #expect(metadata.isStudyChatRequest)
     }
 
+    /// What the participant wrote is checked for signs that they need help; the result of a tool call has none of it.
+    @Test
+    func onlyARequestThatEndsWithAMessageCarriesOne() throws {
+        let message: [String: Any] = ["type": "message", "role": "user", "content": "What do my records show?"]
+        let note: [String: Any] = ["type": "message", "role": "developer", "content": "Answer briefly."]
+        let output: [String: Any] = ["type": "function_call_output", "call_id": "call-1", "output": "Summary"]
+
+        #expect(try StudyChatResponsesRequestMetadata(body: requestBody(input: [message])).carriesUserMessage)
+        #expect(try StudyChatResponsesRequestMetadata(body: requestBody(input: [message, note])).carriesUserMessage)
+        #expect(try !StudyChatResponsesRequestMetadata(body: requestBody(input: [output])).carriesUserMessage)
+        #expect(try !StudyChatResponsesRequestMetadata(body: requestBody(input: [message, output])).carriesUserMessage)
+    }
+
     @Test(arguments: [true, false])
     func theRequestSaysWhetherItExpectsAStream(streaming: Bool) throws {
         let metadata = try StudyChatResponsesRequestMetadata(body: requestBody(
