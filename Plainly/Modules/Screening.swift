@@ -15,14 +15,16 @@ import PlainlyShared
 
 /// Keeps what each study's screening decided, on the device.
 ///
-/// A study that stops after screening has to stay stopped: on the next launch the participant must not land
-/// in the chat or be asked the questionnaire again, so the decision is stored and read back before the study
-/// home shows anything.
+/// A study that stops after screening has to stay stopped for as long as its session lasts: the participant must
+/// not land in the chat or be asked the questionnaire again, so the decision is stored and read back before the
+/// study home shows anything. A single session ends with the app, and the next launch forgets its decisions with it
+/// (see ``Participation``), since the next person to pick up the device has not been screened.
 @Observable
 final class Screening: Module, DefaultInitializable, EnvironmentAccessible, @unchecked Sendable {
     private static let storageKey = LocalStorageKey<[String: ScreeningDecision]>("edu.stanford.plainly.screening.decisions")
 
     @ObservationIgnored @Dependency(LocalStorage.self) private var localStorage
+    @ObservationIgnored @Dependency(Participation.self) private var participation
 
     /// Every decision on the device, by study id.
     private(set) var decisions: [String: ScreeningDecision] = [:]
@@ -30,7 +32,7 @@ final class Screening: Module, DefaultInitializable, EnvironmentAccessible, @unc
     init() {}
 
     func configure() {
-        if FeatureFlags.resetPreferences {
+        if FeatureFlags.resetPreferences || participation.endedSingleSession {
             try? localStorage.delete(Self.storageKey)
         }
         do {

@@ -56,19 +56,29 @@ public struct Study: Identifiable, Hashable, Sendable {
     ///
     /// `nil` keeps the control out of the chat: a study that does not ask about comprehension gains nothing
     /// from a setting that adds variance to what its participants read.
-    public let defaultExplanationLevel: ExplanationLevel?
+    public private(set) var defaultExplanationLevel: ExplanationLevel?
     /// Whether the model may draw images in its answers. Off unless the study asks for it.
-    public let generatesImages: Bool
+    public private(set) var generatesImages: Bool
     /// Whether participants may add photos and files to their messages. Off unless the study asks for it.
-    public let allowsAttachments: Bool
+    public private(set) var allowsAttachments: Bool
     /// How participants converse: typed chat, or a realtime voice session layered on that same chat.
-    public let interactionMode: InteractionMode
+    public private(set) var interactionMode: InteractionMode
     /// What the voice says on its own in voice mode.
     public let voicePrompts: VoicePrompts
     /// What the study tries out before participants see it; applied by ``enablingPreviews()``.
     public let previews: Previews
     /// Where screening sends a participant whose symptoms need attention; emergency services when `nil`.
     public let urgentCare: UrgentCare?
+    /// How the study runs over weeks, for a study participants stay enrolled in; `nil` for a single session.
+    ///
+    /// A longitudinal study has no guided tasks: participants start chats whenever they like, and answer the
+    /// study's scheduled surveys outside of any chat.
+    public private(set) var longitudinal: Longitudinal?
+
+    /// Whether participants stay enrolled over a period of time rather than taking part in one session.
+    public var isLongitudinal: Bool {
+        longitudinal != nil
+    }
     
     /// Initial Questionnaire that should be asked before the user enters the chat view.
     private let _initialQuestionnaire: String?
@@ -82,7 +92,7 @@ public struct Study: Identifiable, Hashable, Sendable {
     public let tasks: [Task]
     
     
-    /// Creates a new survey.
+    /// Creates a single-session study, which guides participants through its tasks.
     public init(
         id: String,
         title: String,
@@ -124,11 +134,22 @@ public struct Study: Identifiable, Hashable, Sendable {
         self._initialQuestionnaire = initialQuestionnaire
         self.tasks = tasks
     }
-    
-    
-    /// The study with its previews switched on, for simulators and development deployments.
-    public func enablingPreviews() -> Study {
-        Study(
+
+    /// Creates a longitudinal study, which participants stay enrolled in and chat in whenever they like.
+    ///
+    /// Takes only what its chats use: the rest of a study is about a guided session, which a longitudinal one never has.
+    public init(
+        id: String,
+        title: String,
+        explainer: String,
+        llmModel: LLMOpenAIParameters.ModelType,
+        ragEnabled: Bool,
+        summarizeSingleResourcePrompt: FHIRPrompt?,
+        interpretMultipleResourcesPrompt: FHIRPrompt?,
+        longitudinal: Longitudinal,
+        chatFunctionName: String = Study.defaultChatFunctionName
+    ) {
+        self.init(
             id: id,
             title: title,
             explainer: explainer,
@@ -136,19 +157,23 @@ public struct Study: Identifiable, Hashable, Sendable {
             ragEnabled: ragEnabled,
             summarizeSingleResourcePrompt: summarizeSingleResourcePrompt,
             interpretMultipleResourcesPrompt: interpretMultipleResourcesPrompt,
-            chatTitleConfig: chatTitleConfig,
-            initialQuestionnaire: _initialQuestionnaire,
-            tasks: tasks,
-            chatFunctionName: chatFunctionName,
-            defaultExplanationLevel: previews.defaultExplanationLevel ?? defaultExplanationLevel,
-            generatesImages: generatesImages || previews.generatesImages,
-            allowsAttachments: allowsAttachments || previews.allowsAttachments,
-            interactionMode: previews.interactionMode ?? interactionMode,
-            voicePrompts: voicePrompts,
-            previews: previews,
-            urgentCare: urgentCare,
-            reportFormat: reportFormat
+            chatTitleConfig: .studyTitle,
+            initialQuestionnaire: nil,
+            tasks: [],
+            chatFunctionName: chatFunctionName
         )
+        self.longitudinal = longitudinal
+    }
+    
+    
+    /// The study with its previews switched on, for simulators and development deployments.
+    public func enablingPreviews() -> Study {
+        var study = self
+        study.defaultExplanationLevel = previews.defaultExplanationLevel ?? defaultExplanationLevel
+        study.generatesImages = generatesImages || previews.generatesImages
+        study.allowsAttachments = allowsAttachments || previews.allowsAttachments
+        study.interactionMode = previews.interactionMode ?? interactionMode
+        return study
     }
 
     /// Resolves the initial questionnaire resource without loading or decoding it.
