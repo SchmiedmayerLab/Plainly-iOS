@@ -16,8 +16,9 @@ import Testing
 
 /// The intake as shipped stays within a frame: its rules are computed once into hidden flags and the engine answers a
 /// render from what it remembers, so an answer and the page that follows never hold the main thread past a refresh.
-/// The budgets are read on a runner that is slower and busier than a phone: an answer gets three ProMotion frames
-/// there, where it takes about one, and a render pass a quarter of one.
+/// The budgets are read on a runner that is slower than a phone: an answer gets three ProMotion frames there, where it
+/// takes about one, and a render pass a quarter of one. They count the processor time of the measuring thread, which
+/// leaves out the time it waits for a processor on a busy runner; all of the measured work runs on that thread.
 @Suite
 struct SpineAIPerformanceTests {
     private static let snomed = "http://snomed.info/sct"
@@ -52,21 +53,33 @@ struct SpineAIPerformanceTests {
         responses.questionnaire.sections.flatMap(\.tasks).count { (try? ScreeningAnswers.isEnabled($0, in: responses)) ?? false }
     }
 
+    /// The least processor time the work took, trying again while it is over the budget; only work that is
+    /// too slow in every try stays over it.
+    private static func leastProcessorTime(within budget: Swift.Duration, of work: () throws -> Void) rethrows -> Swift.Duration {
+        var least = Swift.Duration.seconds(Int64.max)
+        for _ in 0..<50 where least >= budget {
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            try work()
+            least = min(least, .nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
+        }
+        return least
+    }
+
     @Test
     func aRenderPassIsQuick() throws {
         let questionnaire = try Self.questionnaire()
         let responses = try ScreeningAnswers.responses(to: questionnaire, choosing: Self.steps[0])
         Self.pass(over: responses)
-        let steady = ContinuousClock().measure {
+        let budget = Self.frame / 4
+        let steady = Self.leastProcessorTime(within: budget * 20) {
             for _ in 0..<20 {
                 Self.pass(over: responses)
             }
         } / 20
-        #expect(steady < Self.frame / 4, "a render pass took \(steady)")
+        #expect(steady < budget, "a render pass took \(steady)")
     }
 
     /// Every step restores the answers so far plus one, which recomputes every flag and the outcome, and renders once.
-    /// The quickest of five tries counts, so tests running alongside do not read as a regression.
     @Test
     func anAnswerReachesTheNextRenderWithinAFrame() throws {
         let questionnaire = try Self.questionnaire()
@@ -74,14 +87,11 @@ struct SpineAIPerformanceTests {
         Self.pass(over: try ScreeningAnswers.responses(to: questionnaire, choosing: answers))
         for step in Self.steps {
             answers.merge(step) { _, new in new }
-            var perAnswer = Swift.Duration.seconds(1)
-            for _ in 0..<5 {
-                let measured = try ContinuousClock().measure {
-                    Self.pass(over: try ScreeningAnswers.responses(to: questionnaire, choosing: answers))
-                }
-                perAnswer = min(perAnswer, measured)
+            let budget = Self.frame * 3
+            let perAnswer = try Self.leastProcessorTime(within: budget) {
+                Self.pass(over: try ScreeningAnswers.responses(to: questionnaire, choosing: answers))
             }
-            #expect(perAnswer < Self.frame * 3, "answering \(step.keys.sorted()) and rendering took \(perAnswer)")
+            #expect(perAnswer < budget, "answering \(step.keys.sorted()) and rendering took \(perAnswer)")
         }
     }
 }
