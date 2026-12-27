@@ -30,6 +30,7 @@ struct StudyReportBuilder {
         initialQuestionnaireResponse: QuestionnaireResponse?,
         startTime: Date,
         interactionMode: Study.InteractionMode,
+        chatId: String? = nil,
         endTime: Date = .now,
         timeline: [StudyReport.TimelineEvent] = []
     ) async throws -> URL {
@@ -42,7 +43,8 @@ struct StudyReportBuilder {
                 userInfo: inProgressStudy.userInfo,
                 llmConfig: .init(model: study.llmModel),
                 app: .current(),
-                interactionMode: interactionMode
+                interactionMode: interactionMode,
+                chatId: chatId
             ),
             initialQuestionnaireResponse: initialQuestionnaireResponse,
             fhirResources: await fhirResources(),

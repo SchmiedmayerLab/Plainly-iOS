@@ -6,20 +6,38 @@
 // SPDX-License-Identifier: MIT
 //
 
+import PlainlyShared
 import SwiftUI
 import UIKit
 
 
 /// Says that Plainly needs an internet connection.
 private struct OfflineNotice: View {
+    /// Whom to send a participant to who may need help; calling them needs no internet connection.
+    let support: Study.SafetySupport?
+
+    @State private var isOfferingHelp = false
+
     var body: some View {
-        ContentUnavailableView(
-            "OFFLINE_TITLE",
-            systemImage: "wifi.slash",
-            description: Text("OFFLINE_DESCRIPTION")
-        )
+        ContentUnavailableView {
+            Label("OFFLINE_TITLE", systemImage: "wifi.slash")
+        } description: {
+            Text("OFFLINE_DESCRIPTION")
+        } actions: {
+            if support != nil {
+                Button("SAFETY_GET_HELP") {
+                    isOfferingHelp = true
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
+        .sheet(isPresented: $isOfferingHelp) {
+            if let support {
+                ChatSafetySupportView(notice: .unchecked, support: support, urgentCare: nil)
+            }
+        }
     }
 }
 
@@ -30,13 +48,16 @@ private final class OfflineWindow {
     private var window: UIWindow?
     private weak var previousKeyWindow: UIWindow?
 
-    func show(in scene: UIWindowScene) {
-        guard window == nil else {
+    /// - parameter support: The help to keep within reach while the cover hides the chat that offers it.
+    func show(in scene: UIWindowScene, support: Study.SafetySupport?) {
+        let notice = OfflineNotice(support: support)
+        if let controller = window?.rootViewController as? UIHostingController<OfflineNotice> {
+            controller.rootView = notice
             return
         }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
-        window.rootViewController = UIHostingController(rootView: OfflineNotice())
+        window.rootViewController = UIHostingController(rootView: notice)
         previousKeyWindow = scene.keyWindow
         window.makeKeyAndVisible()
         self.window = window
@@ -94,6 +115,8 @@ private struct WindowSceneReader: UIViewRepresentable {
 /// Covers the whole app with the offline notice while the device cannot reach the internet.
 private struct OfflineCover: ViewModifier {
     @Environment(Connectivity.self) private var connectivity
+    @Environment(ChatSafety.self) private var chatSafety
+    @Environment(FHIRInterpretationModule.self) private var interpretationModule
     @State private var scene: UIWindowScene?
     @State private var offlineWindow = OfflineWindow()
 
@@ -108,11 +131,15 @@ private struct OfflineCover: ViewModifier {
             .onChange(of: scene) {
                 update()
             }
+            .onChange(of: chatSafety.offersHelp) {
+                update()
+            }
     }
 
     private func update() {
         if !connectivity.isOnline, let scene {
-            offlineWindow.show(in: scene)
+            let support = interpretationModule.currentStudy?.study.safetySupport ?? .unitedStates
+            offlineWindow.show(in: scene, support: chatSafety.offersHelp ? support : nil)
         } else {
             offlineWindow.hide()
         }

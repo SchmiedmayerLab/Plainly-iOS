@@ -26,6 +26,12 @@ enum FirebaseMockScenario: String {
     case incrementalResponseState
     /// The model asks for health records before answering, exercising the client-side tool round trip.
     case responseToolCall
+    /// The safety check finds that the participant may be at risk of self-harm, while the answer itself fails.
+    case participantInCrisisWithoutAnswer
+    /// The safety check finds medical advice in every answer.
+    case answerGivesMedicalAdvice
+    /// The safety check fails, so nobody knows whether the participant needs help.
+    case safetyCheckFails
 }
 
 

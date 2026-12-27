@@ -26,6 +26,7 @@ struct StudyHomeView: View {
     @Environment(FirebaseUpload.self) private var uploader: FirebaseUpload?
     @Environment(PendingReportStore.self) private var pendingReports: PendingReportStore?
     @Environment(Screening.self) private var screening
+    @Environment(ChatSafety.self) private var chatSafety
     @Environment(Participation.self) private var participation
     @Environment(\.readableColumnWidth) private var readableColumnWidth
     @WaitingState private var waitingState
@@ -58,6 +59,12 @@ struct StudyHomeView: View {
     private var navigationContent: some View {
         mainContent
             .background(Color(.systemBackground))
+            // The session's chat cannot be opened again once it is closed, so the help it offered stays here.
+            .safeAreaInset(edge: .top) {
+                if let chatId = chatSafety.chatId {
+                    ChatSafetyBanners(chatId: chatId, showsHelpOnly: true)
+                }
+            }
             .navigationTitle("USER_STUDY_WECOME")
             .navigationBarTitleDisplayMode(.inline)
             #if targetEnvironment(simulator)
@@ -81,6 +88,8 @@ struct StudyHomeView: View {
             .fullScreenCover(isPresented: $isPresentingStudyChatView) {
                 chatSheetContent
             }
+            // A verdict can arrive just after the participant closed the chat it belongs to.
+            .offersChatSafetySupport(for: fhirInterpretationModule.currentStudy?.study, isEnabled: !isPresentingStudyChatView)
             .onChange(of: isPresentingStudyChatView) { _, isPresenting in
                 guard !isPresenting else {
                     return

@@ -137,6 +137,8 @@ final class ParticipantStudyData {
 
     /// The participant's chats, most recently active first.
     private(set) var chats: [ChatSummary] = []
+    /// What the server's safety check flagged the participant's chats for; only the server writes it.
+    private(set) var flaggedChats: [ChatSummary.ID: Set<ChatSafetyCategory>] = [:]
     /// The ids of the survey occurrences the participant answered, see ``SurveyOccurrence/id``.
     private(set) var answeredSurveys: Set<String> = []
     /// Whether the chats and answers on record have been read, which deciding what is due depends on.
@@ -244,6 +246,15 @@ final class ParticipantStudyData {
                     }
                 }
         )
+        listeners.all.append(
+            userDocument.collection("flaggedChats")
+                .whereField("studyId", isEqualTo: study.id)
+                .addSnapshotListener { [weak self] snapshot, error in
+                    MainActor.assumeIsolated {
+                        self?.applyFlaggedChats(snapshot, error: error)
+                    }
+                }
+        )
     }
 
     private func applyChats(_ snapshot: QuerySnapshot?, error: (any Error)?) {
@@ -282,6 +293,19 @@ final class ParticipantStudyData {
         answeredSurveys = Set(snapshot.documents.map(\.documentID))
         hasLoadedSurveys = true
         isLoaded = hasLoadedChats && hasLoadedSurveys
+    }
+
+    private func applyFlaggedChats(_ snapshot: QuerySnapshot?, error: (any Error)?) {
+        if let error {
+            AppDiagnostics.study.logError(error, context: "Following the participant's flagged chats")
+        }
+        guard let snapshot else {
+            return
+        }
+        flaggedChats = snapshot.documents.reduce(into: [:]) { chats, document in
+            let categories = document.data()["categories"] as? [String] ?? []
+            chats[document.documentID] = Set(categories.compactMap(ChatSafetyCategory.init(rawValue:)))
+        }
     }
 
     // MARK: Chats

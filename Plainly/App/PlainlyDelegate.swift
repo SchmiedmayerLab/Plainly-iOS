@@ -35,6 +35,7 @@ final class PlainlyDelegate: GroveAppDelegate {
             if !FeatureFlags.disableFirebase, let config = firebaseConfig {
                 firebaseModules(using: config)
             }
+            ChatSafety()
             let chatInterceptor = FirebaseChatInterceptor()
             chatInterceptor
             FHIRInterpretationModule()

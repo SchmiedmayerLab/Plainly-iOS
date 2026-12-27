@@ -23,6 +23,8 @@ struct LongitudinalChatView: View {
     @State private var generationError: AnyLocalizedError?
     /// Counts the participant's retries after a failed load; each one restarts the load in a task the view cancels.
     @State private var loadAttempt = 0
+    /// The chat's only text field is its composer, which this focuses from outside.
+    @FocusState private var isComposerFocused: Bool
     /// The survey the participant opened from the lock banner.
     @Binding private var presentedSurvey: SurveyOccurrence?
 
@@ -35,7 +37,10 @@ struct LongitudinalChatView: View {
             .navigationTitle(model.title ?? String(localized: "LONGITUDINAL_NEW_CHAT"))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
-                lockBanner
+                VStack(spacing: 0) {
+                    ChatSafetyBanners(chatId: model.chatId)
+                    lockBanner
+                }
             }
             .task(id: loadAttempt) {
                 await model.load()
@@ -51,6 +56,9 @@ struct LongitudinalChatView: View {
             .onChange(of: model.conversationGeneration) { _, _ in
                 model.restore()
                 scheduleResponse()
+            }
+            .onChange(of: model.flaggedCategories, initial: true) {
+                model.restoreSafetyNotices()
             }
             .onChange(of: model.isProcessing) { _, _ in
                 model.storeNewMessages()
@@ -87,6 +95,10 @@ struct LongitudinalChatView: View {
             messagePendingAnimation: .manual(shouldDisplay: model.isProcessing && !model.isAnswerStreaming),
             messagesVisibility: .init(hiddenMessages: .all, toolCalls: .hidden, thinking: .hidden)
         )
+        .focused($isComposerFocused)
+        .onAppear {
+            isComposerFocused = model.isNew && model.data.canChat
+        }
         .chatAttachments([])
         .chatMessageActions([.followUp])
         .chatGenerating(model.isProcessing)

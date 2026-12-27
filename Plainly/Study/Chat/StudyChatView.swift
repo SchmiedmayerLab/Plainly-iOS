@@ -16,6 +16,7 @@ import SwiftUI
 
 struct StudyChatView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(ChatSafety.self) private var chatSafety
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     @State private var model: StudyChatViewModel
@@ -50,6 +51,9 @@ struct StudyChatView: View {
         @Bindable var model = model
         NavigationStack { // swiftlint:disable:this closure_body_length
             conversationView
+                .safeAreaInset(edge: .top) {
+                    ChatSafetyBanners(chatId: model.chatId)
+                }
                 .applyTitleConfig(model.navigationState.titleConfig(in: model.study))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -76,6 +80,7 @@ struct StudyChatView: View {
                         }
                     }
                 }
+                .offersChatSafetySupport(for: model.study)
                 .alert("End Chat?", isPresented: $model.isShowingConfirmEndChatAlert) {
                     Button("Continue Chat", role: .cancel) {}
                     Button("End Chat") {
@@ -88,6 +93,7 @@ struct StudyChatView: View {
                 // `onAppear` leaves the participant looking at an empty chat with nothing to retry.
                 // The work itself is an unstructured task, so it still outlives this one.
                 .task {
+                    chatSafety.open(chatId: model.chatId)
                     _ = model.startStudy()
                     // A spoken conversation opens with the voice's greeting; an opening answer nobody sees would
                     // only end up in the report.

@@ -246,11 +246,14 @@ platform :ios do
           "PlainlyUITests/FirebaseEndToEndTests/testChatErrorAfterStreamStartsThroughFirebaseEmulators",
           "PlainlyUITests/FirebaseEndToEndTests/testFailedReportUploadIsRetainedAndRetried",
           "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
+          "PlainlyUITests/FirebaseEndToEndTests/testAnAnswerWithMedicalAdviceStaysWithANotice",
+          "PlainlyUITests/FirebaseEndToEndTests/testAFailedSafetyCheckOffersHelpAndStillAnswers",
           "PlainlyUITests/StudySurveyTests",
           "PlainlyUITests/ExplanationLevelUITests",
           "PlainlyUITests/LongitudinalStudyTests/testEnrollConsentSurveyAndChatAcrossLaunches",
           "PlainlyUITests/LongitudinalStudyTests/testWrapUpThanksAndItsEndStartsOver",
-          "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames"
+          "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames",
+          "PlainlyUITests/LongitudinalStudyTests/testCrisisOffersHelpWithoutAnAnswerAndAfterARelaunch"
         ],
         skip_testing: [instruction_column_test]
       },
