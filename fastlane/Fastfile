@@ -247,7 +247,10 @@ platform :ios do
           "PlainlyUITests/FirebaseEndToEndTests/testFailedReportUploadIsRetainedAndRetried",
           "PlainlyUITests/FirebaseEndToEndTests/testRetainedReportUploadsWhenAuthenticationIsSlow",
           "PlainlyUITests/StudySurveyTests",
-          "PlainlyUITests/ExplanationLevelUITests"
+          "PlainlyUITests/ExplanationLevelUITests",
+          "PlainlyUITests/LongitudinalStudyTests/testEnrollConsentSurveyAndChatAcrossLaunches",
+          "PlainlyUITests/LongitudinalStudyTests/testWrapUpThanksAndItsEndStartsOver",
+          "PlainlyUITests/LongitudinalStudyTests/testQRCodeEnrollsInTheStudyItNames"
         ],
         skip_testing: [instruction_column_test]
       },

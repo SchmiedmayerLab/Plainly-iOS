@@ -20,7 +20,14 @@ class OnboardingTests: XCTestCase, Sendable {
 
     func testOnboardingActionsReachStudyHomeWithSyntheticRecords() {
         let app = XCUIApplication()
-        app.launchArguments = ["--showOnboarding", "--mode", "test", "--disableFirebase", "--disableHealthRecords"]
+        app.launchArguments = [
+            "--showOnboarding",
+            "--mode",
+            "study:edu.stanford.plainly.usabilityStudy",
+            "--sampleHealthRecords",
+            "--disableFirebase",
+            "--disableHealthRecords"
+        ]
         app.launch()
         for (title, action) in [("Plainly", "Learn More"), ("Disclaimer", "I Agree")] {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
@@ -73,6 +80,9 @@ class OnboardingTests: XCTestCase, Sendable {
         )
         app.navigationBars.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["Health Records Access"].waitForNonExistence(timeout: 10))
+        // The onboarding ends where the participant joins a study: with a code, or with a session's QR code.
+        XCTAssertTrue(app.staticTexts["Join a Study"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Scan QR Code"].exists)
 
         app.terminate()
         // The first launch already started clean; a second reset would forget what the participant just decided.

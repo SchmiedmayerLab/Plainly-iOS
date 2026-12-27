@@ -116,6 +116,7 @@ final class ExplanationLevelUITests: XCTestCase {
             "--mode",
             "study:\(study)",
             "--useFirebaseEmulator",
+            "--resetFirebaseAccount",
             "--disableHealthRecords",
             "--firebaseMockScenario",
             "incrementalResponseState",

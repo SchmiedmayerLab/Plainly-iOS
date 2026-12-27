@@ -11,7 +11,7 @@ import XCTestExtensions
 import XCTGroveQuestionnaire
 
 
-/// The SpineAI intake stops the study on a new, unevaluated cauda equina symptom, and the stop outlives the launch.
+/// The SpineAI intake stops the study on a new, unevaluated cauda equina symptom, for as long as the session lasts.
 final class ScreeningTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
@@ -19,7 +19,7 @@ final class ScreeningTests: XCTestCase {
     }
 
     @MainActor
-    func testSymptomNeedingAttentionStopsTheStudyForGood() throws {
+    func testSymptomNeedingAttentionStopsTheSession() throws {
         let app = makeApp(startingFresh: true)
         app.launch()
 
@@ -52,10 +52,11 @@ final class ScreeningTests: XCTestCase {
 
         assertStopPage(in: app)
 
-        // The decision is kept: a relaunch lands on the stop page, not on the questionnaire.
+        // A single session ends with the app: the next launch is the next person's, and starts at the questionnaire.
         let relaunched = makeApp(startingFresh: false)
         relaunched.launch()
-        assertStopPage(in: relaunched)
+        XCTAssertTrue(relaunched.buttons["Start Questionnaire"].waitForExistence(timeout: 10))
+        XCTAssertFalse(relaunched.staticTexts["Please Have Your Symptoms Checked"].exists)
     }
 
     @MainActor

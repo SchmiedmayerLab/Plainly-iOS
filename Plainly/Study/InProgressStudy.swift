@@ -32,4 +32,14 @@ final class InProgressStudy: Identifiable {
         self.study = study
         self.userInfo = userInfo
     }
+
+    /// A study as it runs here: with its previews on a development deployment, however it was chosen.
+    static func starting(_ study: Study, userInfo: [String: String]) -> InProgressStudy {
+        InProgressStudy(study: Deployment.isDevelopment ? study.enablingPreviews() : study, userInfo: userInfo)
+    }
+
+    /// The `userInfo` that attributes a study's data to the participant id the study team assigned, if any.
+    static func userInfo(participantId: String?) -> [String: String] {
+        participantId.map { ["pid": $0] } ?? [:]
+    }
 }
